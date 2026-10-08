@@ -13,7 +13,10 @@ add_fixture_test(subdirectories)
 add_fixture_test(host_testing
   BUILD
   CACHE -DFETCHCONTENT_SOURCE_DIR_CATCH2=${catch2_SOURCE_DIR}
-  TESTS_OUTPUT "Test +#1: one plus one is two \\.+ +Passed")
+        -DFETCHCONTENT_SOURCE_DIR_RAPIDCHECK=${rapidcheck_SOURCE_DIR}
+  TESTS_PASS "one plus one is two" "addition is commutative"
+  TESTS_FAIL "addition is the identity"
+  FAILURE_OUTPUT "Falsifiable after")
 
 add_fixture_test(arduino_cli BUILD LABELS firmware)
 add_fixture_test(arduino_cli_port
@@ -32,6 +35,14 @@ add_fixture_test(esp_idf_port
   SOURCE esp_idf
   CACHE -Dhello_PORT=/dev/ttyFIXTURE
   GENERATED "idf\\.py [^\n]*-p /dev/ttyFIXTURE flash")
+add_fixture_test(esp_idf_flash_baud
+  GENERATED "idf\\.py [^\n]*-b 115200 flash")
+add_fixture_test(esp_idf_flash_baud_override
+  SOURCE esp_idf_flash_baud
+  CACHE -Dhello_FLASH_BAUD=57600
+  GENERATED "idf\\.py [^\n]*-b 57600 flash")
+add_fixture_test(esp_idf_components
+  GENERATED "idf\\.py [^\n]*\"-DEXTRA_COMPONENT_DIRS=[^\"]*/esp_idf_components/first [^\"]*/esp_idf_components/second\"")
 add_fixture_test(esp_idf_missing
   CACHE -DESP_IDF_PATH=/nonexistent/esp-idf)
 add_fixture_test(esp_idf_version_mismatch

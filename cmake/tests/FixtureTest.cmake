@@ -7,18 +7,22 @@
 #   [BUILD]                    also build the fixture
 #   [BUILD_CREATES <path>]     after the build, <path> must exist
 #   [BUILD_AVOIDS <path>]      after the build, <path> must not exist
-#   [TESTS_OUTPUT <regex>]     also run ctest in the fixture; output must match
+#   [TESTS_PASS <test>...]     each named ctest test of the fixture must exist
+#                              and pass
+#   [TESTS_FAIL <test>...]     each named ctest test of the fixture must exist
+#                              and fail, printing a match for FAILURE_OUTPUT
+#   [FAILURE_OUTPUT <regex>]   required with TESTS_FAIL
 #   [LABELS <label>...])
 #
 # Registers ctest tests named <name>.configure, <name>.generated,
-# <name>.build, <name>.files and <name>.test.  Later steps run only when the
-# earlier ones pass.  The fixture's binary directory is
+# <name>.build, <name>.files and <name>.test.<test>.  Later steps run only
+# when the earlier ones pass.  The fixture's binary directory is
 # ${CMAKE_CURRENT_BINARY_DIR}/<name>.
 function(add_fixture_test name)
   cmake_parse_arguments(PARSE_ARGV 1 arg
     "BUILD"
-    "SOURCE;CONFIGURE_ERROR;GENERATED;BUILD_CREATES;BUILD_AVOIDS;TESTS_OUTPUT"
-    "CACHE;ENVIRONMENT;LABELS")
+    "SOURCE;CONFIGURE_ERROR;GENERATED;BUILD_CREATES;BUILD_AVOIDS;FAILURE_OUTPUT"
+    "CACHE;ENVIRONMENT;LABELS;TESTS_PASS;TESTS_FAIL")
   if(NOT arg_SOURCE)
     set(arg_SOURCE ${name})
   endif()
@@ -29,7 +33,7 @@ function(add_fixture_test name)
   _fixture_step(${name}.configure ${common}
     PROVIDES ${name}.configured
     PASS_REGEX "${arg_CONFIGURE_ERROR}"
-    COMMAND ${CMAKE_COMMAND} -S ${source_dir} -B ${binary_dir}
+    COMMAND ${CMAKE_COMMAND} --fresh -S ${source_dir} -B ${binary_dir}
             -G ${CMAKE_GENERATOR} -DCMAKE_MODULE_PATH=${FIXTURE_MODULE_PATH}
             ${arg_CACHE})
 
@@ -37,7 +41,7 @@ function(add_fixture_test name)
     _fixture_step(${name}.generated ${common}
       REQUIRES ${name}.configured
       COMMAND ${CMAKE_COMMAND} -DFILE=${binary_dir}/build.ninja
-              -DREGEX=${arg_GENERATED} -P ${_fixture_test_dir}/expect.cmake)
+              -DREGEX=${arg_GENERATED} -P ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/expect.cmake)
   endif()
 
   if(arg_BUILD)
@@ -51,18 +55,39 @@ function(add_fixture_test name)
     _fixture_step(${name}.files ${common}
       REQUIRES ${name}.built
       COMMAND ${CMAKE_COMMAND} -DPRESENT=${arg_BUILD_CREATES}
-              -DABSENT=${arg_BUILD_AVOIDS} -P ${_fixture_test_dir}/expect.cmake)
+              -DABSENT=${arg_BUILD_AVOIDS} -P ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/expect.cmake)
   endif()
 
-  if(arg_TESTS_OUTPUT)
-    _fixture_step(${name}.test ${common}
-      REQUIRES ${name}.built
-      PASS_REGEX "${arg_TESTS_OUTPUT}"
-      COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${binary_dir})
+  foreach(test IN LISTS arg_TESTS_PASS)
+    _fixture_ctest_step(${name} "${test}" ${binary_dir} ${common})
+  endforeach()
+
+  if((arg_BUILD_CREATES OR arg_BUILD_AVOIDS OR arg_TESTS_PASS OR arg_TESTS_FAIL)
+     AND NOT arg_BUILD)
+    message(FATAL_ERROR "add_fixture_test(${name}): checks after the build need BUILD")
   endif()
+  if(arg_TESTS_FAIL AND NOT arg_FAILURE_OUTPUT)
+    message(FATAL_ERROR "add_fixture_test(${name}): TESTS_FAIL needs FAILURE_OUTPUT")
+  endif()
+  foreach(test IN LISTS arg_TESTS_FAIL)
+    _fixture_ctest_step(${name} "${test}" ${binary_dir} ${common}
+      PASS_REGEX "\\*\\*\\*Failed.*${arg_FAILURE_OUTPUT}")
+  endforeach()
 endfunction()
 
-set(_fixture_test_dir ${CMAKE_CURRENT_LIST_DIR})
+# _fixture_ctest_step(<fixture> <test> <binary-dir> [PASS_REGEX <regex>] ...)
+#
+# Runs the single ctest test <test> of a built fixture.  Without PASS_REGEX
+# the test must pass; with it, ctest's output, which reports the test as
+# ***Failed and then prints its output, must match <regex>.  A test that
+# does not exist fails both ways.  Remaining arguments go to _fixture_step.
+function(_fixture_ctest_step fixture test binary_dir)
+  string(REGEX REPLACE "([][+.*()^$?|\\])" "\\\\\\1" escaped "${test}")
+  _fixture_step("${fixture}.test.${test}" ${ARGN}
+    REQUIRES ${fixture}.built
+    COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${binary_dir}
+            --tests-regex "^${escaped}$" --no-tests=error --output-on-failure)
+endfunction()
 
 # _fixture_step(<test> [PROVIDES <fixture>] [REQUIRES <fixture>]
 #               [PASS_REGEX <regex>] [ENVIRONMENT <VAR=value>...]

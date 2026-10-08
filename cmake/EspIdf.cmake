@@ -1,12 +1,14 @@
 # Build, flash and monitor ESP-IDF projects with idf.py.
 #
-# esp_idf_project(NAME <name> DIR <project-dir> TARGET <chip>)
+# esp_idf_project(NAME <name> DIR <project-dir> TARGET <chip>
+#                 [FLASH_BAUD <baud>] [COMPONENTS <component-dir>...])
 #
 # Defines the targets of FirmwareTargets.cmake for the ESP-IDF project in
-# <project-dir>, built for <chip>.  Each project builds in its own directory,
-# because ESP-IDF's project.cmake requires a build tree of its own.  The
-# generated sdkconfig goes there too, so the source tree holds only
-# sdkconfig.defaults.
+# <project-dir>, built for <chip>.  Each <component-dir>, for example a
+# library under libs/, is passed to ESP-IDF in EXTRA_COMPONENT_DIRS.  Each
+# project builds in its own directory, because ESP-IDF's project.cmake
+# requires a build tree of its own.  The generated sdkconfig goes there too,
+# so the source tree holds only sdkconfig.defaults.
 #
 # Cache variables:
 #   ESP_IDF_PATH              ESP-IDF checkout; defaults to $IDF_PATH, then
@@ -15,6 +17,12 @@
 #                             ESP_IDF_PATH holds another version
 #   <name>_PORT               serial port of the board; empty lets idf.py
 #                             search for it
+#   <name>_FLASH_BAUD         baud rate for flashing; defaults to FLASH_BAUD,
+#                             and empty uses idf.py's default
+#
+# Like any cache variable, <name>_PORT and <name>_FLASH_BAUD keep their
+# value in an existing build directory: changing FLASH_BAUD takes effect
+# only in a new build directory or after -U<name>_FLASH_BAUD.
 #
 # The first call computes the environment that ESP-IDF's export.sh would
 # set, so nobody needs to source export.sh.  When ESP-IDF is not found,
@@ -27,7 +35,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/FirmwareTargets.cmake)
 set(_esp_idf_module_dir ${CMAKE_CURRENT_LIST_DIR})
 
 function(esp_idf_project)
-  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME;DIR;TARGET" "")
+  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME;DIR;TARGET;FLASH_BAUD" "COMPONENTS")
   _esp_idf_command(idf_py)
   if(NOT idf_py)
     message(WARNING "ESP-IDF not found at ${ESP_IDF_PATH}; skipping project ${arg_NAME}")
@@ -37,14 +45,25 @@ function(esp_idf_project)
   set(build_dir ${CMAKE_CURRENT_BINARY_DIR}/${arg_NAME})
   list(APPEND idf_py -C ${arg_DIR} -B ${build_dir}
     -DIDF_TARGET=${arg_TARGET} -DSDKCONFIG=${build_dir}/sdkconfig)
+  if(arg_COMPONENTS)
+    # ESP-IDF splits EXTRA_COMPONENT_DIRS at spaces.
+    list(JOIN arg_COMPONENTS " " component_dirs)
+    list(APPEND idf_py "-DEXTRA_COMPONENT_DIRS=${component_dirs}")
+  endif()
   firmware_port(port ${arg_NAME})
   if(port)
     list(APPEND idf_py -p ${port})
   endif()
+  set(${arg_NAME}_FLASH_BAUD "${arg_FLASH_BAUD}" CACHE STRING
+    "Baud rate for flashing ${arg_NAME}")
+  set(flash_baud_option "")
+  if(${arg_NAME}_FLASH_BAUD)
+    set(flash_baud_option -b ${${arg_NAME}_FLASH_BAUD})
+  endif()
 
   firmware_targets(NAME ${arg_NAME}
     BUILD ${idf_py} build
-    FLASH ${idf_py} flash
+    FLASH ${idf_py} ${flash_baud_option} flash
     MONITOR ${idf_py} monitor)
 endfunction()
 

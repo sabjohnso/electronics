@@ -10,6 +10,7 @@ set(ESP_IDF_REQUIRED_VERSION ${pinned_idf_version}
   CACHE STRING "Required ESP-IDF version, for example v5.5.5")
 
 include(Subdirectories)
+include(CompilePolicy)
 include(HostTesting)
 include(ArduinoCli)
 include(EspIdf)
