@@ -1,0 +1,22 @@
+menu "TFMini-S network server"
+
+config TFMINI_NET_TCP_PORT
+    int "TCP port for client sessions"
+    range 1 65535
+    default 5000
+
+config TFMINI_NET_MAX_CLIENTS
+    int "Maximum clients at once"
+    range 1 8
+    default 4
+
+config TFMINI_NET_NTP_SERVER
+    string "NTP server for wall-clock time"
+    default "pool.ntp.org"
+
+config TFMINI_NET_FRAME_RATE_HZ
+    int "Sensor measurements per second"
+    range 1 100
+    default 10
+
+endmenu

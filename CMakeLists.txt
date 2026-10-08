@@ -14,6 +14,7 @@ include(CompilePolicy)
 include(HostTesting)
 include(ArduinoCli)
 include(EspIdf)
+include(WifiCredentials)
 
 add_each_subdirectory(libs)
 add_each_subdirectory(projects)

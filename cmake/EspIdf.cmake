@@ -1,11 +1,14 @@
 # Build, flash and monitor ESP-IDF projects with idf.py.
 #
 # esp_idf_project(NAME <name> DIR <project-dir> TARGET <chip>
-#                 [FLASH_BAUD <baud>] [COMPONENTS <component-dir>...])
+#                 [FLASH_BAUD <baud>] [COMPONENTS <component-dir>...]
+#                 [IDF_CACHE <var>=<value>...])
 #
 # Defines the targets of FirmwareTargets.cmake for the ESP-IDF project in
 # <project-dir>, built for <chip>.  Each <component-dir>, for example a
 # library under libs/, is passed to ESP-IDF in EXTRA_COMPONENT_DIRS.  Each
+# IDF_CACHE entry becomes a cache variable of the project's own CMake run,
+# for example the directory of a generated header.  Each
 # project builds in its own directory, because ESP-IDF's project.cmake
 # requires a build tree of its own.  The generated sdkconfig goes there too,
 # so the source tree holds only sdkconfig.defaults.
@@ -35,7 +38,15 @@ include(${CMAKE_CURRENT_LIST_DIR}/FirmwareTargets.cmake)
 set(_esp_idf_module_dir ${CMAKE_CURRENT_LIST_DIR})
 
 function(esp_idf_project)
-  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME;DIR;TARGET;FLASH_BAUD" "COMPONENTS")
+  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME;DIR;TARGET;FLASH_BAUD"
+    "COMPONENTS;IDF_CACHE")
+  # Check the arguments before looking for ESP-IDF, so a mistake shows even
+  # where ESP-IDF is not installed.
+  foreach(entry IN LISTS arg_IDF_CACHE)
+    if(NOT entry MATCHES "^[A-Za-z_][A-Za-z0-9_]*=")
+      message(FATAL_ERROR "IDF_CACHE entry \"${entry}\" is not NAME=value")
+    endif()
+  endforeach()
   _esp_idf_command(idf_py)
   if(NOT idf_py)
     message(WARNING "ESP-IDF not found at ${ESP_IDF_PATH}; skipping project ${arg_NAME}")
@@ -50,6 +61,8 @@ function(esp_idf_project)
     list(JOIN arg_COMPONENTS " " component_dirs)
     list(APPEND idf_py "-DEXTRA_COMPONENT_DIRS=${component_dirs}")
   endif()
+  list(TRANSFORM arg_IDF_CACHE PREPEND "-D" OUTPUT_VARIABLE idf_cache_options)
+  list(APPEND idf_py ${idf_cache_options})
   firmware_port(port ${arg_NAME})
   if(port)
     list(APPEND idf_py -p ${port})

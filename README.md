@@ -25,6 +25,32 @@ projects.  CMake drives every build: host unit tests, Arduino sketches
   set `-DESP_IDF_PATH=<dir>` to override.  There is no need to source
   `export.sh`.  Without ESP-IDF, ESP-IDF projects are skipped with a warning.
 
+## Wi-Fi credentials
+
+Firmware that joins a Wi-Fi network takes the network name and password
+from the cache variables `WIFI_SSID` and `WIFI_PASSWORD`. Set them once, in
+`CMakeUserPresets.json` at the repository root, which git ignores. The
+preset can read the password from the environment, so it need not be
+written in the file:
+
+```json
+{
+  "version": 6,
+  "configurePresets": [{
+    "name": "mine",
+    "inherits": "default",
+    "cacheVariables": {
+      "WIFI_SSID": "my-network",
+      "WIFI_PASSWORD": "$penv{WIFI_PASSWORD}"
+    }
+  }]
+}
+```
+
+Then configure with `cmake --preset mine`. The values are stored in plain
+text in `build/CMakeCache.txt`, in a generated header under `build/`, and in
+the firmware images built with them.
+
 ## Usage
 
 ```sh

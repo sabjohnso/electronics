@@ -48,6 +48,26 @@ add_fixture_test(esp_idf_flash_baud_override
   GENERATED "idf\\.py [^\n]*-b 57600 flash")
 add_fixture_test(esp_idf_components
   GENERATED "idf\\.py [^\n]*\"-DEXTRA_COMPONENT_DIRS=[^\"]*/esp_idf_components/first [^\"]*/esp_idf_components/second\"")
+add_fixture_test(esp_idf_cache_args
+  GENERATED "idf\\.py [^\n]*-DGREETING_DIR=/some/dir -DCOLOUR=blue [^\n]*build")
+
+add_fixture_test(esp_idf_cache_malformed
+  CONFIGURE_ERROR "IDF_CACHE entry \"not an assignment\" is not NAME=value")
+add_fixture_test(esp_idf_cache_malformed_without_idf
+  SOURCE esp_idf_cache_malformed
+  CACHE -DESP_IDF_PATH=/nonexistent/esp-idf
+  CONFIGURE_ERROR "IDF_CACHE entry \"not an assignment\" is not NAME=value")
+
+add_fixture_test(wifi_credentials
+  BUILD
+  TESTS_PASS quote_backslash semicolon cmake_reference trailing_backslash empty doubled)
+add_fixture_test(wifi_credentials_missing
+  CONFIGURE_ERROR "WIFI_SSID is not set")
+add_fixture_test(wifi_credentials_newline
+  CONFIGURE_ERROR "WIFI_PASSWORD contains a line break")
+add_fixture_test(wifi_credentials_carriage_return
+  CONFIGURE_ERROR "WIFI_SSID contains a line break")
+
 add_fixture_test(esp_idf_missing
   CACHE -DESP_IDF_PATH=/nonexistent/esp-idf)
 add_fixture_test(esp_idf_version_mismatch
