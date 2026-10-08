@@ -5,15 +5,16 @@ set(SENSOR_APP_SRCS
   src/session.cpp)
 
 if(ESP_PLATFORM)
-  idf_component_register(SRCS ${SENSOR_APP_SRCS} INCLUDE_DIRS include
+  idf_component_register(SRCS ${SENSOR_APP_SRCS} INCLUDE_DIRS src
                          REQUIRES tfmini)
   return()
 endif()
 
-# tfmini and tfmini_test_support come from libs/, which the top-level build
-# adds before projects/.
+# tfmini and tfmini_test_support are defined in libs/tfmini; CMake resolves
+# the names when it generates the build, so the order of definition does
+# not matter.
 add_library(sensor_app ${SENSOR_APP_SRCS})
-target_include_directories(sensor_app PUBLIC include)
+target_include_directories(sensor_app PUBLIC src)
 target_link_libraries(sensor_app PUBLIC tfmini)
 apply_compile_policy(sensor_app)
 

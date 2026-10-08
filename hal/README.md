@@ -14,3 +14,12 @@ hal/
 Host tests link against `fake/`; firmware links against the
 implementation for its platform.  Interfaces are added when the first
 project needs them.
+
+`esp-idf/` also holds ESP-IDF components that several projects share,
+one directory per component, each passed to `esp_idf_project()` in
+`COMPONENTS`:
+
+| Component     | Contents                                                |
+|---------------|---------------------------------------------------------|
+| `sensor_uart` | UART2 link to a TFMini-S (GPIO17 TX, GPIO16 RX)         |
+| `status_led`  | the DevKit V1 blue LED on GPIO2, playing `indicator` patterns |

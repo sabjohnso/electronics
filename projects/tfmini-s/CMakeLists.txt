@@ -6,7 +6,7 @@ esp_idf_project(NAME tfmini-s
   FLASH_BAUD 115200
   COMPONENTS
     ${PROJECT_SOURCE_DIR}/libs/tfmini
-    ${PROJECT_SOURCE_DIR}/libs/indicator)
-
-# Host build of the project's own component, with its tests.
-add_subdirectory(firmware/components/sensor_app)
+    ${PROJECT_SOURCE_DIR}/libs/indicator
+    ${PROJECT_SOURCE_DIR}/libs/sensor_app
+    ${PROJECT_SOURCE_DIR}/hal/esp-idf/sensor_uart
+    ${PROJECT_SOURCE_DIR}/hal/esp-idf/status_led)

@@ -8,7 +8,8 @@ set(TFMINI_SRCS
   src/command.cpp
   src/reply.cpp
   src/backoff.cpp
-  src/link_monitor.cpp)
+  src/link_monitor.cpp
+  src/describe.cpp)
 
 if(ESP_PLATFORM)
   idf_component_register(SRCS ${TFMINI_SRCS} INCLUDE_DIRS src)
@@ -34,4 +35,5 @@ add_host_test(NAME tfmini_tests
     test/test_reply.cpp
     test/test_backoff.cpp
     test/test_link_monitor.cpp
+    test/test_describe.cpp
   LIBS tfmini tfmini_test_support)

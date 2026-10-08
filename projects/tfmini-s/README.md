@@ -113,16 +113,18 @@ checked without hardware.
 
 ## Layout
 
-| Path                                     | Contents                                                       |
-|------------------------------------------|----------------------------------------------------------------|
-| `libs/tfmini/`                           | Protocol: frames, decoders, commands, backoff, link monitor    |
-| `libs/indicator/`                        | LED patterns and the scheduler that decides what the LED shows |
-| `firmware/components/sensor_app/`        | Application flow: find the sensor, then read and supervise it  |
-| `firmware/main/`                         | Firmware: UART, timer, console, and LED adapters               |
+| Path                        | Contents                                                       |
+|-----------------------------|----------------------------------------------------------------|
+| `libs/tfmini/`              | Protocol: frames, decoders, commands, backoff, link monitor    |
+| `libs/indicator/`           | LED patterns and the scheduler that decides what the LED shows |
+| `libs/sensor_app/`          | Application flow: find the sensor, then read and supervise it  |
+| `hal/esp-idf/sensor_uart/`  | The UART that connects the ESP32 to the sensor                 |
+| `hal/esp-idf/status_led/`   | The board's blue LED                                           |
+| `firmware/main/`            | Firmware: console output and the wiring of the parts above     |
 
-The paths under `libs/` are relative to the repository root; the others are
-relative to this directory.  Each library and component keeps its tests in
-its own `test/` directory.  Its `CMakeLists.txt` builds it as an ESP-IDF
+The paths under `libs/` and `hal/` are relative to the repository root;
+`firmware/main/` is relative to this directory.  Each library keeps its
+tests in its own `test/` directory.  Its `CMakeLists.txt` builds it as an ESP-IDF
 component when `ESP_PLATFORM` is defined, and as a plain CMake library with
 its tests otherwise.
 

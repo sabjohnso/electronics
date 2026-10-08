@@ -1,4 +1,3 @@
-idf_component_register(SRCS main.cpp sensor_uart.cpp console_log.cpp
-                            status_led.cpp
-                       REQUIRES tfmini indicator sensor_app esp_driver_uart
-                                esp_driver_gpio esp_timer)
+idf_component_register(SRCS main.cpp console_log.cpp
+                       REQUIRES tfmini indicator sensor_app sensor_uart
+                                status_led esp_timer)
