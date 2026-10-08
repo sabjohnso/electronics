@@ -23,6 +23,7 @@ function(add_fixture_test name)
     "BUILD"
     "SOURCE;CONFIGURE_ERROR;GENERATED;BUILD_CREATES;BUILD_AVOIDS;FAILURE_OUTPUT"
     "CACHE;ENVIRONMENT;LABELS;TESTS_PASS;TESTS_FAIL")
+  _fixture_check_arguments(${name})
   if(NOT arg_SOURCE)
     set(arg_SOURCE ${name})
   endif()
@@ -62,28 +63,39 @@ function(add_fixture_test name)
     _fixture_ctest_step(${name} "${test}" ${binary_dir} ${common})
   endforeach()
 
-  if((arg_BUILD_CREATES OR arg_BUILD_AVOIDS OR arg_TESTS_PASS OR arg_TESTS_FAIL)
-     AND NOT arg_BUILD)
+  foreach(test IN LISTS arg_TESTS_FAIL)
+    _fixture_ctest_step(${name} "${test}" ${binary_dir} ${common}
+      FAILURE_OUTPUT "${arg_FAILURE_OUTPUT}")
+  endforeach()
+endfunction()
+
+# Fails configuration when add_fixture_test's arguments, already parsed
+# into arg_* variables in the caller, do not fit together.
+function(_fixture_check_arguments name)
+  set(post_build_checks ${arg_BUILD_CREATES} ${arg_BUILD_AVOIDS}
+                        ${arg_TESTS_PASS} ${arg_TESTS_FAIL})
+  if(post_build_checks AND NOT arg_BUILD)
     message(FATAL_ERROR "add_fixture_test(${name}): checks after the build need BUILD")
   endif()
   if(arg_TESTS_FAIL AND NOT arg_FAILURE_OUTPUT)
     message(FATAL_ERROR "add_fixture_test(${name}): TESTS_FAIL needs FAILURE_OUTPUT")
   endif()
-  foreach(test IN LISTS arg_TESTS_FAIL)
-    _fixture_ctest_step(${name} "${test}" ${binary_dir} ${common}
-      PASS_REGEX "\\*\\*\\*Failed.*${arg_FAILURE_OUTPUT}")
-  endforeach()
 endfunction()
 
-# _fixture_ctest_step(<fixture> <test> <binary-dir> [PASS_REGEX <regex>] ...)
+# _fixture_ctest_step(<fixture> <test> <binary-dir>
+#                     [FAILURE_OUTPUT <regex>] ...)
 #
-# Runs the single ctest test <test> of a built fixture.  Without PASS_REGEX
-# the test must pass; with it, ctest's output, which reports the test as
-# ***Failed and then prints its output, must match <regex>.  A test that
-# does not exist fails both ways.  Remaining arguments go to _fixture_step.
+# Runs the single ctest test <test> of a built fixture.  Without
+# FAILURE_OUTPUT the test must pass.  With it, ctest must report the test as
+# ***Failed and then print output matching <regex>.  A test that does not
+# exist fails both ways.  Remaining arguments go to _fixture_step.
 function(_fixture_ctest_step fixture test binary_dir)
+  cmake_parse_arguments(PARSE_ARGV 3 arg "" "FAILURE_OUTPUT" "")
   string(REGEX REPLACE "([][+.*()^$?|\\])" "\\\\\\1" escaped "${test}")
-  _fixture_step("${fixture}.test.${test}" ${ARGN}
+  if(DEFINED arg_FAILURE_OUTPUT)
+    set(pass_regex PASS_REGEX "\\*\\*\\*Failed.*(${arg_FAILURE_OUTPUT})")
+  endif()
+  _fixture_step("${fixture}.test.${test}" ${arg_UNPARSED_ARGUMENTS} ${pass_regex}
     REQUIRES ${fixture}.built
     COMMAND ${CMAKE_CTEST_COMMAND} --test-dir ${binary_dir}
             --tests-regex "^${escaped}$" --no-tests=error --output-on-failure)

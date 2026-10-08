@@ -10,6 +10,11 @@ set(FIXTURE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
 add_fixture_test(subdirectories)
 
+add_fixture_test(harness_needs_build
+  CONFIGURE_ERROR "checks after the build need BUILD")
+add_fixture_test(harness_needs_failure_output
+  CONFIGURE_ERROR "TESTS_FAIL needs FAILURE_OUTPUT")
+
 add_fixture_test(host_testing
   BUILD
   CACHE -DFETCHCONTENT_SOURCE_DIR_CATCH2=${catch2_SOURCE_DIR}
