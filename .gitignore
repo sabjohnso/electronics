@@ -12,3 +12,9 @@ managed_components/
 
 # Python bytecode caches.
 __pycache__/
+
+# Private planning notes.
+PLAN.org
+ISSUES.org
+RESOLVED.org
+COMPLETED.org
