@@ -1,0 +1,14 @@
+# Build trees.  ESP-IDF builds and their generated sdkconfig live here too.
+/build/
+CMakeUserPresets.json
+
+# ESP-IDF files generated inside a project directory.
+sdkconfig
+sdkconfig.old
+managed_components/
+
+# Editor backups.
+*~
+
+# Python bytecode caches.
+__pycache__/

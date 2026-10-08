@@ -1,0 +1,31 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Host tests and all firmware",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build"
+    }
+  ],
+  "buildPresets": [
+    { "name": "default", "configurePreset": "default" }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "displayName": "Tests that need no firmware toolchain",
+      "configurePreset": "default",
+      "output": { "outputOnFailure": true },
+      "filter": { "exclude": { "label": "firmware" } },
+      "execution": { "jobs": 8 }
+    },
+    {
+      "name": "all",
+      "displayName": "All tests, including firmware builds",
+      "configurePreset": "default",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8 }
+    }
+  ]
+}
