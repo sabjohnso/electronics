@@ -1,5 +1,9 @@
 menu "TFMini-S network server"
 
+config TFMINI_NET_HOSTNAME
+    string "Host name, answered as <name>.local by mDNS"
+    default "tfmini"
+
 config TFMINI_NET_TCP_PORT
     int "TCP port for client sessions"
     range 1 65535

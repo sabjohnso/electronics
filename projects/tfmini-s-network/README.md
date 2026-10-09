@@ -28,8 +28,9 @@ Without `WIFI_SSID`, the top-level build skips this firmware with a
 warning. Changing either value rebuilds the firmware.
 
 Other settings, with their defaults, are in `firmware/main/Kconfig.projbuild`:
-the TCP port (5000), the maximum number of clients (4), the NTP (Network
-Time Protocol) server (`pool.ntp.org`) and the sensor's frame rate (10 Hz).
+the host name (`tfmini`), the TCP port (5000), the maximum number of
+clients (4), the NTP (Network Time Protocol) server (`pool.ntp.org`) and the
+sensor's frame rate (10 Hz).
 
 ## Build, flash, and run
 
@@ -40,10 +41,14 @@ cmake --preset mine                                          # once; see Wi-Fi s
 cmake -B build -Dtfmini-s-network_PORT=/dev/ttyUSB0          # once, to choose the port
 cmake --build build --target tfmini-s-network-flash          # build and flash
 cmake --build build --target tfmini-s-network-monitor        # optional: the ESP32's console
-build/projects/tfmini-s-network/client/tfmini-client <address> [port]
+build/projects/tfmini-s-network/client/tfmini-client tfmini.local [port]
 ```
 
-The ESP32's console prints the address it receives from the network.
+The ESP32 answers mDNS (multicast DNS) queries for `tfmini.local` and
+advertises the service `_tfmini._tcp` (`avahi-browse -r _tfmini._tcp` lists
+it). On Linux, resolving `.local` names needs Avahi and `mdns4_minimal` in
+the `hosts` line of `/etc/nsswitch.conf`; without them, give the client the
+address that the ESP32's console prints.
 Interrupt the client with Ctrl+C; it says `BYE` before it exits.
 
 Client output recorded from an ESP32-D0WD-V3 with a TFMini-S attached:
@@ -90,8 +95,11 @@ without a message from the client; both values travel in `WELCOME`.
 |------------------------------|--------------------------------------------------------------|
 | `libs/tfmini_net/`           | Protocol: messages, encoding, client table, server and client cores |
 | `libs/tfmini_net_sockets/`   | The cores' actions on BSD sockets, for Linux and lwIP        |
-| `firmware/main/`             | Wi-Fi, SNTP, the network task, and the wiring of the parts   |
+| `firmware/main/`             | Wi-Fi, SNTP, mDNS, the network task, and the wiring of the parts |
 | `client/`                    | `tfmini-client` and its display code                         |
+
+The firmware's mDNS support comes from the `espressif/mdns` package of the
+ESP-IDF component registry; `firmware/dependencies.lock` pins its version.
 
 The cores take events and return actions, with no sockets and no clock, so
 the host tests cover the whole protocol. The loopback tests in

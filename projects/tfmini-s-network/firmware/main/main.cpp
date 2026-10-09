@@ -16,6 +16,7 @@
 
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "name_service.hpp"
 #include "network_task.hpp"
 #include "sdkconfig.h"
 #include "sensor_uart.hpp"
@@ -84,6 +85,7 @@ extern "C" void app_main() {
 
   wifi_station::connect(WIFI_SSID, WIFI_PASSWORD);
   wall_clock::start(CONFIG_TFMINI_NET_NTP_SERVER);
+  name_service::advertise(CONFIG_TFMINI_NET_HOSTNAME, CONFIG_TFMINI_NET_TCP_PORT);
 
   const tfmini::FirmwareVersion sensor =
       sensor_app::connect(uart_port(), device_now, report_handshake(), kVersionBackoff,

@@ -1,0 +1,5 @@
+## Packages from the ESP-IDF component registry.  The component manager
+## downloads them into ../managed_components (ignored by git) and records
+## the exact versions in ../dependencies.lock.
+dependencies:
+  espressif/mdns: "^1.8.0"
