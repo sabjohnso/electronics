@@ -23,9 +23,14 @@ module uart_rx #(
 
   localparam [1:0] IDLE = 2'd0, START = 2'd1, DATA = 2'd2, STOP = 2'd3;
 
-  // Two flip-flops bring the asynchronous line into the clock domain.
-  reg [1:0] sync = 2'b11;
-  wire line = sync[1];
+  // The asynchronous line in the clock domain.
+  wire line;
+
+  synchronizer line_sync (
+      .clk(clk),
+      .in (rx),
+      .out(line)
+  );
 
   reg [1:0]             state = IDLE;
   reg [COUNT_WIDTH-1:0] count = 0;
@@ -33,7 +38,6 @@ module uart_rx #(
   reg [7:0]             shift = 8'd0;
 
   always @(posedge clk) begin
-    sync  <= {sync[0], rx};
     valid <= 1'b0;
     case (state)
       IDLE: begin
