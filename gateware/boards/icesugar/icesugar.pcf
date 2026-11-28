@@ -11,6 +11,21 @@ set_io -nowarn led_blue_n  39
 set_io -nowarn led_red_n   40
 set_io -nowarn led_green_n 41
 
+# DIP switch S1.  Each switch connects its pin to GND, and a 4.7 kOhm
+# resistor (R27-R30) pulls the pin up: ON gives a low level.  The switches
+# connect to pins 3-6 of PMOD4, and the FPGA pins below to pins 10-7 of
+# PMOD4.  Jumper caps across PMOD4 (3-10, 4-9, 5-8, 6-7) connect them, as
+# the caps on J6 connect the RGB LED.  The board comes with no caps on PMOD4.
+# Not tested on the board yet: a test without the caps showed no input.
+set_io -nowarn sw1 18
+set_io -nowarn sw2 19
+set_io -nowarn sw3 20
+set_io -nowarn sw4 21
+
+# The push button S2 is not a design input.  It connects CRESET_B (pin 8) to
+# GND: the FPGA stays in reset while S2 is down, and then loads the
+# bitstream from the flash again.  The blue LED D1 shows CDONE.
+
 # Serial port of the on-board debugger (/dev/ttyACM0 on the computer).
 # The FPGA receives on uart_rx (net UART3_TX) and transmits on uart_tx (net
 # UART3_RX).  These pins are also pins 11 and 2 of PMOD1.
