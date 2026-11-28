@@ -11,7 +11,8 @@
 #
 # Declares the module <name>: its own Verilog files and the modules that it
 # uses.  module.cmake calls it, with the files relative to
-# ${CMAKE_CURRENT_LIST_DIR}.
+# ${CMAKE_CURRENT_LIST_DIR}.  Fails configuration when another file already
+# declared a module with the same name.
 #
 # gateware_sources(<out> <name>...)
 #
@@ -31,7 +32,13 @@ endfunction()
 
 function(gateware_module)
   cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME" "SOURCES;DEPENDS")
-  set_property(GLOBAL PROPERTY _GATEWARE_${arg_NAME}_DECLARED TRUE)
+  get_property(earlier GLOBAL PROPERTY _GATEWARE_${arg_NAME}_DECLARED)
+  if(earlier)
+    message(FATAL_ERROR "gateware module ${arg_NAME} is declared twice: in "
+                        "${earlier} and in ${CMAKE_CURRENT_LIST_FILE}")
+  endif()
+  set_property(GLOBAL PROPERTY _GATEWARE_${arg_NAME}_DECLARED
+    ${CMAKE_CURRENT_LIST_FILE})
   set_property(GLOBAL PROPERTY _GATEWARE_${arg_NAME}_SOURCES ${arg_SOURCES})
   set_property(GLOBAL PROPERTY _GATEWARE_${arg_NAME}_DEPENDS ${arg_DEPENDS})
 endfunction()

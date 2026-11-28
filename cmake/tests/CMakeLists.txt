@@ -121,6 +121,8 @@ add_fixture_test(verilator_modules
   LABELS firmware)
 add_fixture_test(gateware_unknown
   CONFIGURE_ERROR "no gateware module no_such_module")
+add_fixture_test(gateware_duplicate
+  CONFIGURE_ERROR "gateware module twin is declared twice")
 add_fixture_test(gateware_cycle
   CONFIGURE_ERROR "gateware modules depend on each other in a cycle")
 
