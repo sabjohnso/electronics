@@ -37,7 +37,8 @@ module top (
       .ready(ready),
       .x(x),
       .y(y),
-      .colour(colour)
+      .colour(colour),
+      .frame_done()
   );
 
   spi_tx spi (

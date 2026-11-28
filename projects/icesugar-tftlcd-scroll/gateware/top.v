@@ -1,0 +1,66 @@
+// The eight colour bars of icesugar-tftlcd move across the POM-TFTLCD
+// display, 8 pixels after each frame.  Connect the display connector of the
+// module (J2) to PMOD2 of the iCESugar, as for icesugar-tftlcd.
+module top (
+    input  wire clk,       // 12 MHz
+    output wire pmod2_12,  // CS (J2 pin 1), low selects the display
+    output wire pmod2_11,  // MOSI (J2 pin 2)
+    output wire pmod2_9,   // SCK (J2 pin 4), 6 MHz
+    output wire pmod2_3    // D/C (J2 pin 10), high for data
+);
+  wire [8:0]  x;
+  wire [8:0]  y;
+  wire [8:0]  column;
+  wire [15:0] colour;
+  wire        frame_done;
+  wire        valid;
+  wire        ready;
+  wire        dc;
+  wire [7:0]  data;
+
+  // The pattern moves only between two frames.
+  scroller #(
+      .WIDTH(240),
+      .STEP(8)
+  ) scroll (
+      .clk(clk),
+      .advance(frame_done),
+      .x(x),
+      .column(column)
+  );
+
+  colour_bars bars (
+      .x(column),
+      .colour(colour)
+  );
+
+  // 1 800 000 cycles of 12 MHz are 150 ms, more than the 120 ms that the
+  // data sheet requires after the reset and after the sleep out.
+  ili9341 #(
+      .WAIT_CYCLES(1_800_000),
+      .REPEAT(1)
+  ) display (
+      .clk(clk),
+      .valid(valid),
+      .dc(dc),
+      .data(data),
+      .ready(ready),
+      .x(x),
+      .y(y),
+      .colour(colour),
+      .frame_done(frame_done)
+  );
+
+  spi_tx spi (
+      .clk(clk),
+      .valid(valid),
+      .dc_in(dc),
+      .data(data),
+      .ready(ready),
+      .sck(pmod2_9),
+      .mosi(pmod2_11),
+      .dc(pmod2_3)
+  );
+
+  assign pmod2_12 = 1'b0;
+endmodule

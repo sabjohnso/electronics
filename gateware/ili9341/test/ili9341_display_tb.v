@@ -21,6 +21,7 @@ module ili9341_display_tb (
       .ready(ready),
       .x(x),
       .y(y),
-      .colour(colour)
+      .colour(colour),
+      .frame_done()
   );
 endmodule

@@ -13,10 +13,17 @@
 // in rows from the top and from the left.  <x> and <y> give the position of
 // the pixel.  The pixel source gives its red-green-blue (RGB) 5-6-5
 // <colour> in the same clock cycle.
+//
+// After the last pixel of a frame, <frame_done> is high for one clock
+// cycle.  With REPEAT = 0, the stream then ends.  With REPEAT = 1, it sends
+// the memory write command and the next frame, again for each frame.  A
+// pixel source can change its pattern at <frame_done>, so that a frame
+// never shows two patterns.
 module ili9341 #(
     parameter integer WIDTH       = 240,
     parameter integer HEIGHT      = 320,
-    parameter integer WAIT_CYCLES = 1
+    parameter integer WAIT_CYCLES = 1,
+    parameter integer REPEAT      = 0
 ) (
     input  wire        clk,
     output wire        valid,
@@ -25,7 +32,8 @@ module ili9341 #(
     input  wire        ready,
     output reg  [8:0]  x = 9'd0,
     output reg  [8:0]  y = 9'd0,
-    input  wire [15:0] colour
+    input  wire [15:0] colour,
+    output reg         frame_done = 1'b0
 );
   // The steps of the setup script: {kind, byte}.
   localparam [1:0] COMMAND = 2'd0, DATA = 2'd1, WAIT = 2'd2, END = 2'd3;
@@ -60,6 +68,9 @@ module ili9341 #(
     endcase
   endfunction
 
+  // With REPEAT, each frame after the first starts at this step.
+  localparam [4:0] MEMORY_WRITE_STEP = 5'd20;
+
   localparam [1:0] SETUP = 2'd0, HIGH_BYTE = 2'd1, LOW_BYTE = 2'd2, DONE = 2'd3;
 
   localparam integer WAIT_WIDTH = $clog2(WAIT_CYCLES + 1);
@@ -85,6 +96,7 @@ module ili9341 #(
   wire last_y = y == LAST_Y[8:0];
 
   always @(posedge clk) begin
+    frame_done <= 1'b0;
     case (state)
       SETUP:     run_setup();
       HIGH_BYTE: if (ready) state <= LOW_BYTE;
@@ -122,7 +134,15 @@ module ili9341 #(
       y     <= y + 9'd1;
       state <= HIGH_BYTE;
     end else begin
-      state <= DONE;
+      frame_done <= 1'b1;
+      if (REPEAT != 0) begin
+        x     <= 9'd0;
+        y     <= 9'd0;
+        step  <= MEMORY_WRITE_STEP;
+        state <= SETUP;
+      end else begin
+        state <= DONE;
+      end
     end
   endtask
 endmodule

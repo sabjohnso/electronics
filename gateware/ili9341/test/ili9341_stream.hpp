@@ -88,4 +88,42 @@ std::vector<Transfer> stream(const std::vector<bool>& ready_pattern,
   return transfers;
 }
 
+// The bytes of a stream that does not end, and the clock cycles in which
+// <frame_done> is high.
+struct Recording {
+  std::vector<Transfer> transfers;
+  std::vector<std::size_t> frame_done_cycles;
+};
+
+// Runs a generator <Model> with a sink whose readiness in cycle n is
+// ready_pattern[n mod size], until the sink has taken <transfer_count>
+// bytes, or for at most <cycle_limit> clock cycles.
+template <typename Model>
+Recording record(const std::vector<bool>& ready_pattern,
+                 std::size_t transfer_count, std::size_t cycle_limit) {
+  VerilatedContext context;
+  Model generator{&context};
+  Recording recording;
+
+  generator.clk = 0;
+  generator.eval();
+  for (std::size_t cycle = 0;
+       recording.transfers.size() < transfer_count && cycle < cycle_limit;
+       ++cycle) {
+    generator.ready = ready_pattern[cycle % ready_pattern.size()];
+    generator.eval();
+    if (generator.frame_done != 0) {
+      recording.frame_done_cycles.push_back(cycle);
+    }
+    if (generator.valid != 0 && generator.ready != 0) {
+      recording.transfers.push_back({{generator.dc != 0, generator.data}, cycle});
+    }
+    generator.clk = 1;
+    generator.eval();
+    generator.clk = 0;
+    generator.eval();
+  }
+  return recording;
+}
+
 }  // namespace ili9341_test

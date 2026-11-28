@@ -56,12 +56,20 @@ TEST_CASE("# and six hex digits set that colour, whatever came before") {
            });
 }
 
+// The line feed cancels an unfinished #rrggbb in the noise.  Without it,
+// "#" + "b" would be the start of a hex command, not the letter b.
 TEST_CASE("a letter command sets its preset colour") {
-  rc::prop("colour(noise + letter) == preset(letter)",
+  rc::prop("colour(noise + line feed + letter) == preset(letter)",
            [](const std::string& noise) {
              const auto letter = *rc::gen::elementOf(std::string{"krgbycmw"});
-             RC_ASSERT(colour_after(noise + letter) == presets.at(letter));
+             RC_ASSERT(colour_after(noise + '\n' + letter) ==
+                       presets.at(letter));
            });
+}
+
+TEST_CASE("inside a hex command, b and c are digits, not letters") {
+  REQUIRE(colour_after("#b") == Colour{0, 0, 0});
+  REQUIRE(colour_after("#bbccdd") == Colour{0xbb, 0xcc, 0xdd});
 }
 
 TEST_CASE("other characters do not change the colour") {
