@@ -51,16 +51,15 @@ module top (
       .frame_done(frame_done)
   );
 
-  spi_tx spi (
+  display_spi display_bus (
       .clk(clk),
       .valid(valid),
       .dc_in(dc),
       .data(data),
       .ready(ready),
+      .cs_n(pmod2_12),
       .sck(pmod2_9),
       .mosi(pmod2_11),
       .dc(pmod2_3)
   );
-
-  assign pmod2_12 = 1'b0;
 endmodule

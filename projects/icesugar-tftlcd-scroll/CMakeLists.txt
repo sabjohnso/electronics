@@ -6,7 +6,7 @@ ice40_project(NAME icesugar-tftlcd-scroll
     scroller
     colour_bars
     ili9341
-    spi_tx
+    display_spi
   PCF ${PROJECT_SOURCE_DIR}/gateware/boards/icesugar/icesugar.pcf
   DEVICE up5k
   PACKAGE sg48)

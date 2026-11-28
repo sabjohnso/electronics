@@ -8,7 +8,7 @@ ice40_project(NAME icesugar-tftlcd-sprite
     ili9341
     sprite_mover
     stream_switch
-    spi_tx
+    display_spi
   PCF ${PROJECT_SOURCE_DIR}/gateware/boards/icesugar/icesugar.pcf
   DEVICE up5k
   PACKAGE sg48)
