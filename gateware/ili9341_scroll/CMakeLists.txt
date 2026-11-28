@@ -2,8 +2,8 @@
 # period, so that the tests see the start line wrap around.
 verilated_model(NAME ili9341_scroll_model
   TOP ili9341_scroll_tb
+  MODULES ili9341_scroll
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/ili9341_scroll.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/ili9341_scroll_tb.v)
 
 if(TARGET ili9341_scroll_model)

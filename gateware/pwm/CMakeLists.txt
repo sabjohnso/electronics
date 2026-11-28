@@ -1,8 +1,8 @@
 # The model holds pwm_tb, which sets a short period for the tests.
 verilated_model(NAME pwm_model
   TOP pwm_tb
+  MODULES pwm
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/pwm.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/pwm_tb.v)
 
 if(TARGET pwm_model)

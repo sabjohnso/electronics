@@ -1,6 +1,6 @@
 verilated_model(NAME colour_command_model
   TOP colour_command
-  SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/colour_command.v)
+  MODULES colour_command)
 
 if(TARGET colour_command_model)
   add_host_test(NAME colour_command_tests

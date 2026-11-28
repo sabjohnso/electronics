@@ -2,8 +2,8 @@
 # width, so that the tests see wrap-arounds that do not land on 0.
 verilated_model(NAME scroller_model
   TOP scroller_tb
+  MODULES scroller
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/scroller.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/scroller_tb.v)
 
 if(TARGET scroller_model)

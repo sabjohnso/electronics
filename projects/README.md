@@ -31,9 +31,8 @@ esp_idf_project(NAME <project>
 # iCE40: gateware/top.v and the modules of gateware/ that it uses.
 ice40_project(NAME <project>
   TOP top
-  SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/gateware/top.v
-    ${PROJECT_SOURCE_DIR}/gateware/<module>/src/<module>.v
+  SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/gateware/top.v
+  MODULES <module>...
   PCF ${PROJECT_SOURCE_DIR}/gateware/boards/icesugar/icesugar.pcf
   DEVICE up5k
   PACKAGE sg48)

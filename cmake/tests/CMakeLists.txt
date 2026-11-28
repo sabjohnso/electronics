@@ -111,6 +111,19 @@ set_tests_properties(verilator_source_change PROPERTIES LABELS firmware)
 add_fixture_test(verilator_missing
   CACHE -DOSS_CAD_SUITE_PATH=/nonexistent/oss-cad-suite)
 
+add_fixture_test(gateware)
+add_fixture_test(ice40_modules
+  BUILD
+  BUILD_CREATES ${CMAKE_CURRENT_BINARY_DIR}/ice40_modules/blink/blink.bin
+  LABELS firmware)
+add_fixture_test(verilator_modules
+  BUILD
+  LABELS firmware)
+add_fixture_test(gateware_unknown
+  CONFIGURE_ERROR "no gateware module no_such_module")
+add_fixture_test(gateware_cycle
+  CONFIGURE_ERROR "gateware modules depend on each other in a cycle")
+
 add_fixture_test(wifi_credentials
   BUILD
   TESTS_PASS quote_backslash semicolon cmake_reference trailing_backslash empty doubled)

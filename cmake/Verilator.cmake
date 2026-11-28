@@ -1,7 +1,11 @@
 # C++ models of Verilog modules, made by Verilator from the OSS CAD Suite,
 # for tests that run on the development machine.
 #
-# verilated_model(NAME <name> TOP <module> SOURCES <verilog-file>...)
+# verilated_model(NAME <name> TOP <module> [SOURCES <verilog-file>...]
+#                 [MODULES <gateware-module>...])
+#
+# MODULES names gateware modules (Gateware.cmake).  Their Verilog files, and
+# the files of the modules that they depend on, come before SOURCES.
 #
 # Defines the static library <name>, which holds the class V<module> that
 # Verilator generates from the Verilog files, with <module> as the top
@@ -22,9 +26,12 @@ if(POLICY CMP0144)
 endif()
 
 include(${CMAKE_CURRENT_LIST_DIR}/OssCadSuite.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/Gateware.cmake)
 
 function(verilated_model)
-  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME;TOP" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 0 arg "" "NAME;TOP" "SOURCES;MODULES")
+  gateware_sources(module_sources ${arg_MODULES})
+  set(arg_SOURCES ${module_sources} ${arg_SOURCES})
   oss_cad_suite_path(suite)
   if(NOT suite)
     message(WARNING "OSS CAD Suite not found at ${OSS_CAD_SUITE_PATH}; skipping model ${arg_NAME}")

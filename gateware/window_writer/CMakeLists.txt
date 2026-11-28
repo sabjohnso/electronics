@@ -2,8 +2,8 @@
 # {y, x}, so that the tests can find the position of each pixel.
 verilated_model(NAME window_writer_model
   TOP window_writer_tb
+  MODULES window_writer
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/window_writer.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/window_writer_tb.v)
 
 if(TARGET window_writer_model)

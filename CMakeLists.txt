@@ -22,6 +22,10 @@ include(EspIdf)
 include(WifiCredentials)
 include(Ice40)
 include(Verilator)
+include(Gateware)
+
+# The source lists of all gateware modules, before any design uses them.
+declare_gateware_modules(${PROJECT_SOURCE_DIR}/gateware)
 
 add_each_subdirectory(libs)
 add_each_subdirectory(gateware)

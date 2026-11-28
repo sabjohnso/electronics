@@ -3,8 +3,8 @@
 # many bounces.
 verilated_model(NAME sprite_mover_model
   TOP sprite_mover_tb
+  MODULES sprite_mover
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/sprite_mover.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/sprite_mover_tb.v)
 
 if(TARGET sprite_mover_model)

@@ -2,8 +2,8 @@
 # known colour for the tests.
 verilated_model(NAME sprite_overlay_model
   TOP sprite_overlay_tb
+  MODULES sprite_overlay
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/sprite_overlay.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/sprite_overlay_tb.v)
 
 if(TARGET sprite_overlay_model)

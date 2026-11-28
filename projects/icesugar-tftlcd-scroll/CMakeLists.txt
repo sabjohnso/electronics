@@ -2,11 +2,11 @@ ice40_project(NAME icesugar-tftlcd-scroll
   TOP top
   SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/gateware/top.v
-    ${PROJECT_SOURCE_DIR}/gateware/scroller/src/scroller.v
-    ${PROJECT_SOURCE_DIR}/gateware/colour_bars/src/colour_bars.v
-    ${PROJECT_SOURCE_DIR}/gateware/ili9341/src/ili9341.v
-    ${PROJECT_SOURCE_DIR}/gateware/window_writer/src/window_writer.v
-    ${PROJECT_SOURCE_DIR}/gateware/spi_tx/src/spi_tx.v
+  MODULES
+    scroller
+    colour_bars
+    ili9341
+    spi_tx
   PCF ${PROJECT_SOURCE_DIR}/gateware/boards/icesugar/icesugar.pcf
   DEVICE up5k
   PACKAGE sg48)

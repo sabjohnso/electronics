@@ -1,8 +1,8 @@
 # The model holds uart_rx_tb, which sets a short bit time for the tests.
 verilated_model(NAME uart_rx_model
   TOP uart_rx_tb
+  MODULES uart_rx
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/uart_rx.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/uart_rx_tb.v)
 
 if(TARGET uart_rx_model)

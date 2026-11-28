@@ -2,8 +2,8 @@
 # the tests.
 verilated_model(NAME triangle_model
   TOP triangle_tb
+  MODULES triangle
   SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/triangle.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/triangle_tb.v)
 
 if(TARGET triangle_model)
