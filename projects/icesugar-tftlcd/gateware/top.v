@@ -1,15 +1,18 @@
 // The POM-TFTLCD display shows eight colour bars.  Connect the display
 // connector of the module (J2) to PMOD2 of the iCESugar.
 //
-// J2 of the module: pin 1 CS, pin 2 MOSI, pin 4 SCK, pin 11 D/C
+// J2 of the module: pin 1 CS, pin 2 MOSI, pin 4 SCK, pin 10 D/C
 // (schematic/pmod-tftlcd-v1.1.pdf in https://github.com/wuxx/icesugar).
+// The module numbers J2 in mirror image to the PMOD connector of the
+// board: pin n of J2 is pin 13 - n of PMOD2.  A simulation of the vendor
+// demo (demo/MuraxSoC_pmod_tftlcd.bin) drives these same PMOD2 pins.
 // The module has no connection for the data output of the display.
 module top (
     input  wire clk,       // 12 MHz
-    output wire pmod2_1,   // CS, low selects the display
-    output wire pmod2_2,   // MOSI
-    output wire pmod2_4,   // SCK, 6 MHz
-    output wire pmod2_11   // D/C, high for data
+    output wire pmod2_12,  // CS (J2 pin 1), low selects the display
+    output wire pmod2_11,  // MOSI (J2 pin 2)
+    output wire pmod2_9,   // SCK (J2 pin 4), 6 MHz
+    output wire pmod2_3    // D/C (J2 pin 10), high for data
 );
   wire [8:0]  x;
   wire [8:0]  y;
@@ -43,10 +46,10 @@ module top (
       .dc_in(dc),
       .data(data),
       .ready(ready),
-      .sck(pmod2_4),
-      .mosi(pmod2_2),
-      .dc(pmod2_11)
+      .sck(pmod2_9),
+      .mosi(pmod2_11),
+      .dc(pmod2_3)
   );
 
-  assign pmod2_1 = 1'b0;
+  assign pmod2_12 = 1'b0;
 endmodule

@@ -20,10 +20,17 @@ the FPGA (field-programmable gate array) for each signal:
 
 | J2 pin | Signal | iCESugar pin | FPGA pin |
 |--------|--------|--------------|----------|
-| 1      | CS     | PMOD2 pin 1  | 46       |
-| 2      | MOSI   | PMOD2 pin 2  | 44       |
-| 4      | SCK    | PMOD2 pin 4  | 37       |
-| 11     | D/C    | PMOD2 pin 11 | 43       |
+| 1      | CS     | PMOD2 pin 12 | 45       |
+| 2      | MOSI   | PMOD2 pin 11 | 43       |
+| 4      | SCK    | PMOD2 pin 9  | 36       |
+| 10     | D/C    | PMOD2 pin 3  | 42       |
+
+The module numbers J2 in mirror image to the PMOD connector of the board:
+pin n of J2 is pin 13 − n of PMOD2.  The power pins (5 and 8 ground, 6
+and 7 3.3 V) are the same in both numbers, so a wrong guess still lights
+the backlight but leaves the display white.  A simulation of the vendor
+demo `demo/MuraxSoC_pmod_tftlcd.bin` confirmed the pins: SCK changes on
+PMOD2 pin 9, MOSI on pin 11, CS on pin 12 and D/C on pin 3.
 
 CS (chip select) stays low.  The SPI (Serial Peripheral Interface) clock is
 6 MHz.  The module has no connection for the data output of the display,
