@@ -6,6 +6,7 @@
 set_io -nowarn clk 35
 
 # RGB LED D3, common anode: a low output turns a colour on.
+# Tested on the board: icesugar-rgb-cycle shows the colours in the right order.
 set_io -nowarn led_blue_n  39
 set_io -nowarn led_red_n   40
 set_io -nowarn led_green_n 41
