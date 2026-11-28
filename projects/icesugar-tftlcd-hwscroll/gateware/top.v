@@ -14,7 +14,6 @@ module top (
   wire [8:0]  y;
   wire [15:0] colour;
   wire        frame_done;
-  wire        ready;      // spi_tx takes a byte
   wire        scrolling;  // the scroll commands own the bus
 
   // The bars of colour_bars, along the 320 rows: 8 stripes of 40 rows.
@@ -27,6 +26,7 @@ module top (
   wire       picture_valid;
   wire       picture_dc;
   wire [7:0] picture_data;
+  wire       picture_ready;
 
   // 1 800 000 cycles of 12 MHz are 150 ms, more than the 120 ms that the
   // data sheet requires after the reset and after the sleep out.
@@ -35,7 +35,7 @@ module top (
       .valid(picture_valid),
       .dc(picture_dc),
       .data(picture_data),
-      .ready(ready & !scrolling),
+      .ready(picture_ready),
       .x(x),
       .y(y),
       .colour(colour),
@@ -46,6 +46,7 @@ module top (
   wire       scroll_valid;
   wire       scroll_dc;
   wire [7:0] scroll_data;
+  wire       scroll_ready;
 
   // 120 000 cycles of 12 MHz are 10 ms for each line.
   ili9341_scroll #(
@@ -54,7 +55,7 @@ module top (
   ) scroll (
       .clk(clk),
       .start(frame_done),
-      .ready(ready & scrolling),
+      .ready(scroll_ready),
       .valid(scroll_valid),
       .dc(scroll_dc),
       .data(scroll_data),
@@ -63,9 +64,26 @@ module top (
 
   // The source that owns the bus: the picture until its frame is done,
   // then the scroll commands.
-  wire       valid = scrolling ? scroll_valid : picture_valid;
-  wire       dc    = scrolling ? scroll_dc : picture_dc;
-  wire [7:0] data  = scrolling ? scroll_data : picture_data;
+  wire       valid;
+  wire       dc;
+  wire [7:0] data;
+  wire       ready;
+
+  stream_switch bus (
+      .select(scrolling),
+      .first_valid(picture_valid),
+      .first_dc(picture_dc),
+      .first_data(picture_data),
+      .first_ready(picture_ready),
+      .second_valid(scroll_valid),
+      .second_dc(scroll_dc),
+      .second_data(scroll_data),
+      .second_ready(scroll_ready),
+      .valid(valid),
+      .dc(dc),
+      .data(data),
+      .ready(ready)
+  );
 
   spi_tx spi (
       .clk(clk),
