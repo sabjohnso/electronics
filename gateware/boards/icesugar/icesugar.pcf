@@ -11,6 +11,12 @@ set_io -nowarn led_blue_n  39
 set_io -nowarn led_red_n   40
 set_io -nowarn led_green_n 41
 
+# Serial port of the on-board debugger (/dev/ttyACM0 on the computer).
+# The FPGA receives on uart_rx (net UART3_TX) and transmits on uart_tx (net
+# UART3_RX).  These pins are also pins 11 and 2 of PMOD1.
+set_io -nowarn uart_rx 4
+set_io -nowarn uart_tx 6
+
 # PMOD connectors.  pmod<n>_<p> is pin <p> of connector PMOD<n>.  Pins 1-4
 # and 9-12 carry signals.  Pins 5 and 8 are GND, and pins 6 and 7 are 3.3 V.
 # The pins of PMOD2 and PMOD3 match
