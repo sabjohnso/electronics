@@ -1,0 +1,3 @@
+# Two pins of the iCE40UP5K in the SG48 package.
+set_io clk 35
+set_io led 39

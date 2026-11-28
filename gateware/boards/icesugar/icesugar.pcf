@@ -1,0 +1,47 @@
+# Pins of the iCESugar v1.5 board (iCE40UP5K, SG48 package), from
+# schematic/iCESugar-v1.5.pdf in https://github.com/wuxx/icesugar.
+# -nowarn: a design can use only some of these pins.
+
+# 12 MHz oscillator (net ICE_CLK).
+set_io -nowarn clk 35
+
+# RGB LED D3, common anode: a low output turns a colour on.
+set_io -nowarn led_blue_n  39
+set_io -nowarn led_red_n   40
+set_io -nowarn led_green_n 41
+
+# PMOD connectors.  pmod<n>_<p> is pin <p> of connector PMOD<n>.  Pins 1-4
+# and 9-12 carry signals.  Pins 5 and 8 are GND, and pins 6 and 7 are 3.3 V.
+# The pins of PMOD2 and PMOD3 match
+# src/basic/verilog/pmod-camera-ov2640/top.pcf of the same repository.
+
+# PMOD1.  Pins 2 and 11 also connect to the serial port of the on-board
+# debugger (net UART3_RX on pin 2, UART3_TX on pin 11).
+set_io -nowarn pmod1_1  10
+set_io -nowarn pmod1_2   6
+set_io -nowarn pmod1_3   3
+set_io -nowarn pmod1_4  48
+set_io -nowarn pmod1_9  47
+set_io -nowarn pmod1_10  2
+set_io -nowarn pmod1_11  4
+set_io -nowarn pmod1_12  9
+
+# PMOD2
+set_io -nowarn pmod2_1  46
+set_io -nowarn pmod2_2  44
+set_io -nowarn pmod2_3  42
+set_io -nowarn pmod2_4  37
+set_io -nowarn pmod2_9  36
+set_io -nowarn pmod2_10 38
+set_io -nowarn pmod2_11 43
+set_io -nowarn pmod2_12 45
+
+# PMOD3
+set_io -nowarn pmod3_1  34
+set_io -nowarn pmod3_2  31
+set_io -nowarn pmod3_3  27
+set_io -nowarn pmod3_4  25
+set_io -nowarn pmod3_9  23
+set_io -nowarn pmod3_10 26
+set_io -nowarn pmod3_11 28
+set_io -nowarn pmod3_12 32

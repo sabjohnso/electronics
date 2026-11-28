@@ -23,6 +23,10 @@ add_fixture_test(host_testing
   TESTS_FAIL "addition is the identity"
   FAILURE_OUTPUT "Falsifiable after")
 
+add_fixture_test(firmware_targets_depends
+  BUILD
+  BUILD_CREATES ${CMAKE_CURRENT_BINARY_DIR}/firmware_targets_depends/image.bin)
+
 add_fixture_test(arduino_cli BUILD LABELS firmware)
 add_fixture_test(arduino_cli_port
   SOURCE arduino_cli
@@ -57,6 +61,55 @@ add_fixture_test(esp_idf_cache_malformed_without_idf
   SOURCE esp_idf_cache_malformed
   CACHE -DESP_IDF_PATH=/nonexistent/esp-idf
   CONFIGURE_ERROR "IDF_CACHE entry \"not an assignment\" is not NAME=value")
+
+add_fixture_test(ice40
+  BUILD
+  BUILD_CREATES ${CMAKE_CURRENT_BINARY_DIR}/ice40/blink/blink.bin
+  LABELS firmware)
+add_fixture_test("ice40 path with space"
+  SOURCE ice40
+  BUILD
+  BUILD_CREATES "${CMAKE_CURRENT_BINARY_DIR}/ice40 path with space/blink/blink.bin"
+  LABELS firmware)
+file(STRINGS ${PROJECT_SOURCE_DIR}/tools/oss-cad-suite-version pinned_suite
+  LIMIT_COUNT 1)
+add_fixture_test(ice40_version_match
+  SOURCE ice40
+  CACHE -DOSS_CAD_SUITE_REQUIRED_VERSION=${pinned_suite}
+  LABELS firmware)
+add_fixture_test(ice40_place_and_route
+  SOURCE ice40
+  GENERATED "nextpnr-ice40 [^\n]*--up5k --package sg48 --pcf [^\n]*/blink\\.pcf"
+  LABELS firmware)
+add_fixture_test(ice40_flash
+  SOURCE ice40
+  GENERATED "icesprog [^\n]*/blink\\.bin"
+  LABELS firmware)
+add_fixture_test(ice40_missing
+  CACHE -DOSS_CAD_SUITE_PATH=/nonexistent/oss-cad-suite)
+add_fixture_test(ice40_version_mismatch
+  SOURCE ice40
+  CACHE -DOSS_CAD_SUITE_REQUIRED_VERSION=00000000
+  CONFIGURE_ERROR "does not match[ \n]+the[ \n]+required[ \n]+version[ \n]+00000000"
+  LABELS firmware)
+
+add_fixture_test(verilator
+  BUILD
+  TESTS_PASS and_gate
+  LABELS firmware)
+add_fixture_test(verilator_two_models
+  CACHE -Werror=dev
+  LABELS firmware)
+add_test(NAME verilator_source_change
+  COMMAND ${CMAKE_COMMAND}
+          -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/verilator_source_change
+          -DBINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/verilator_source_change
+          -DGENERATOR=${CMAKE_GENERATOR}
+          -DMODULE_PATH=${FIXTURE_MODULE_PATH}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/verilator_source_change.cmake)
+set_tests_properties(verilator_source_change PROPERTIES LABELS firmware)
+add_fixture_test(verilator_missing
+  CACHE -DOSS_CAD_SUITE_PATH=/nonexistent/oss-cad-suite)
 
 add_fixture_test(wifi_credentials
   BUILD
