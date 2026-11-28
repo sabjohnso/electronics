@@ -58,7 +58,12 @@ set_io -nowarn pmod2_10 38
 set_io -nowarn pmod2_11 43
 set_io -nowarn pmod2_12 45
 
-# PMOD3
+# PMOD3.  The touch connector J3 of the POM-TFTLCD module (XPT2046) goes
+# here.  The module numbers J3, as J2, in mirror image to the board: J3
+# pin n is pin 13 - n of PMOD3.  Thus CS is pmod3_12, DIN (MOSI) pmod3_11,
+# DOUT (MISO) pmod3_10 and DCLK (SCK) pmod3_9.  PENIRQ does not connect.
+# The module on hand has an empty footprint for the XPT2046 (U1) and no
+# touch panel, so these pins are not tested.
 set_io -nowarn pmod3_1  34
 set_io -nowarn pmod3_2  31
 set_io -nowarn pmod3_3  27
