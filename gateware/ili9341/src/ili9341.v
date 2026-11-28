@@ -1,24 +1,23 @@
 // The byte stream that sets up an ILI9341 display controller and then
-// fills the display memory once, for a WIDTH x HEIGHT display (each at most
+// fills the display memory, for a WIDTH x HEIGHT display (each at most
 // 512).  Connect <valid>, <dc>, <data> and <ready> to spi_tx.
 //
 // The stream starts with a wait (power on), then the software reset, a
 // wait, the sleep out command and a wait.  Each wait is WAIT_CYCLES clock
 // cycles from the acceptance of the previous byte.  The data sheet requires
 // 120 ms after the reset and after the sleep out.  Then come the pixel
-// format (16 bits), the memory access control, the display on command, the
-// address window of the full display and the memory write command.
+// format (16 bits), the memory access control and the display on command.
 //
-// After the setup, the stream has two bytes for each pixel, high byte first,
-// in rows from the top and from the left.  <x> and <y> give the position of
-// the pixel.  The pixel source gives its red-green-blue (RGB) 5-6-5
-// <colour> in the same clock cycle.
+// Then window_writer sends each frame: the address window of the full
+// display, the memory write command, and two bytes for each pixel, high
+// byte first, in rows from the top and from the left.  <x> and <y> give the
+// position of the pixel.  The pixel source gives its red-green-blue (RGB)
+// 5-6-5 <colour> in the same clock cycle.
 //
 // After the last pixel of a frame, <frame_done> is high for one clock
 // cycle.  With REPEAT = 0, the stream then ends.  With REPEAT = 1, it sends
-// the memory write command and the next frame, again for each frame.  A
-// pixel source can change its pattern at <frame_done>, so that a frame
-// never shows two patterns.
+// the next frame, again for each frame.  A pixel source can change its
+// pattern at <frame_done>, so that a frame never shows two patterns.
 module ili9341 #(
     parameter integer WIDTH       = 240,
     parameter integer HEIGHT      = 320,
@@ -30,86 +29,93 @@ module ili9341 #(
     output wire        dc,
     output wire [7:0]  data,
     input  wire        ready,
-    output reg  [8:0]  x = 9'd0,
-    output reg  [8:0]  y = 9'd0,
+    output wire [8:0]  x,
+    output wire [8:0]  y,
     input  wire [15:0] colour,
-    output reg         frame_done = 1'b0
+    output wire        frame_done
 );
   // The steps of the setup script: {kind, byte}.
   localparam [1:0] COMMAND = 2'd0, DATA = 2'd1, WAIT = 2'd2, END = 2'd3;
 
-  localparam integer LAST_X = WIDTH - 1;
-  localparam integer LAST_Y = HEIGHT - 1;
+  localparam integer LAST_X_VALUE = WIDTH - 1;
+  localparam integer LAST_Y_VALUE = HEIGHT - 1;
+  localparam [8:0] LAST_X = LAST_X_VALUE[8:0];
+  localparam [8:0] LAST_Y = LAST_Y_VALUE[8:0];
 
-  function [9:0] setup_step(input [4:0] index);
+  function [9:0] setup_step(input [3:0] index);
     case (index)
-      5'd0:    setup_step = {WAIT, 8'h00};
-      5'd1:    setup_step = {COMMAND, 8'h01};  // software reset
-      5'd2:    setup_step = {WAIT, 8'h00};
-      5'd3:    setup_step = {COMMAND, 8'h11};  // sleep out
-      5'd4:    setup_step = {WAIT, 8'h00};
-      5'd5:    setup_step = {COMMAND, 8'h3a};  // pixel format
-      5'd6:    setup_step = {DATA, 8'h55};     // 16 bits for each pixel
-      5'd7:    setup_step = {COMMAND, 8'h36};  // memory access control
-      5'd8:    setup_step = {DATA, 8'h48};
-      5'd9:    setup_step = {COMMAND, 8'h29};  // display on
-      5'd10:   setup_step = {COMMAND, 8'h2a};  // column address set
-      5'd11:   setup_step = {DATA, 8'h00};
-      5'd12:   setup_step = {DATA, 8'h00};
-      5'd13:   setup_step = {DATA, LAST_X[15:8]};
-      5'd14:   setup_step = {DATA, LAST_X[7:0]};
-      5'd15:   setup_step = {COMMAND, 8'h2b};  // page address set
-      5'd16:   setup_step = {DATA, 8'h00};
-      5'd17:   setup_step = {DATA, 8'h00};
-      5'd18:   setup_step = {DATA, LAST_Y[15:8]};
-      5'd19:   setup_step = {DATA, LAST_Y[7:0]};
-      5'd20:   setup_step = {COMMAND, 8'h2c};  // memory write
+      4'd0:    setup_step = {WAIT, 8'h00};
+      4'd1:    setup_step = {COMMAND, 8'h01};  // software reset
+      4'd2:    setup_step = {WAIT, 8'h00};
+      4'd3:    setup_step = {COMMAND, 8'h11};  // sleep out
+      4'd4:    setup_step = {WAIT, 8'h00};
+      4'd5:    setup_step = {COMMAND, 8'h3a};  // pixel format
+      4'd6:    setup_step = {DATA, 8'h55};     // 16 bits for each pixel
+      4'd7:    setup_step = {COMMAND, 8'h36};  // memory access control
+      4'd8:    setup_step = {DATA, 8'h48};
+      4'd9:    setup_step = {COMMAND, 8'h29};  // display on
       default: setup_step = {END, 8'h00};
     endcase
   endfunction
 
-  // With REPEAT, each frame after the first starts at this step.
-  localparam [4:0] MEMORY_WRITE_STEP = 5'd20;
-
-  localparam [1:0] SETUP = 2'd0, HIGH_BYTE = 2'd1, LOW_BYTE = 2'd2, DONE = 2'd3;
+  localparam [1:0] SETUP = 2'd0, FRAME = 2'd1, DONE = 2'd2;
 
   localparam integer WAIT_WIDTH = $clog2(WAIT_CYCLES + 1);
   localparam integer LAST_WAIT = WAIT_CYCLES - 1;
 
   reg [1:0] state = SETUP;
-  reg [4:0] step = 5'd0;
+  reg [3:0] step = 4'd0;
   reg       waiting = 1'b0;
   reg [WAIT_WIDTH-1:0] wait_count = 0;
+  reg       start_frame = 1'b0;
 
-  wire [9:0] current   = setup_step(step);
-  wire [1:0] kind      = current[9:8];
+  wire [9:0] current     = setup_step(step);
+  wire [1:0] kind        = current[9:8];
   wire       sends_setup = state == SETUP && (kind == COMMAND || kind == DATA);
-  wire       sends_pixel = state == HIGH_BYTE || state == LOW_BYTE;
+  wire       in_frame    = state == FRAME;
 
-  assign valid = sends_setup || sends_pixel;
-  assign dc    = sends_pixel || kind == DATA;
-  assign data  = state == HIGH_BYTE ? colour[15:8]
-               : state == LOW_BYTE  ? colour[7:0]
-               : current[7:0];
+  wire       frame_valid;
+  wire       frame_dc;
+  wire [7:0] frame_data;
 
-  wire last_x = x == LAST_X[8:0];
-  wire last_y = y == LAST_Y[8:0];
+  window_writer frame (
+      .clk(clk),
+      .start(start_frame),
+      .x0(9'd0),
+      .x1(LAST_X),
+      .y0(9'd0),
+      .y1(LAST_Y),
+      .ready(ready && in_frame),
+      .valid(frame_valid),
+      .dc(frame_dc),
+      .data(frame_data),
+      .x(x),
+      .y(y),
+      .colour(colour),
+      .done(frame_done)
+  );
+
+  assign valid = sends_setup || (in_frame && frame_valid);
+  assign dc    = in_frame ? frame_dc : kind == DATA;
+  assign data  = in_frame ? frame_data : current[7:0];
 
   always @(posedge clk) begin
-    frame_done <= 1'b0;
+    start_frame <= 1'b0;
     case (state)
-      SETUP:     run_setup();
-      HIGH_BYTE: if (ready) state <= LOW_BYTE;
-      LOW_BYTE:  if (ready) next_pixel();
-      default:   ;
+      SETUP:   run_setup();
+      FRAME:   if (frame_done) end_frame();
+      default: ;
     endcase
   end
 
   task run_setup;
     case (kind)
-      COMMAND, DATA: if (ready) step <= step + 5'd1;
+      COMMAND, DATA: if (ready) step <= step + 4'd1;
       WAIT:          count_wait();
-      default:       state <= HIGH_BYTE;
+      default: begin
+        start_frame <= 1'b1;
+        state       <= FRAME;
+      end
     endcase
   endtask
 
@@ -119,30 +125,17 @@ module ili9341 #(
       wait_count <= LAST_WAIT[WAIT_WIDTH-1:0];
     end else if (wait_count == 0) begin
       waiting <= 1'b0;
-      step    <= step + 5'd1;
+      step    <= step + 4'd1;
     end else begin
       wait_count <= wait_count - 1'b1;
     end
   endtask
 
-  task next_pixel;
-    if (!last_x) begin
-      x     <= x + 9'd1;
-      state <= HIGH_BYTE;
-    end else if (!last_y) begin
-      x     <= 9'd0;
-      y     <= y + 9'd1;
-      state <= HIGH_BYTE;
+  task end_frame;
+    if (REPEAT != 0) begin
+      start_frame <= 1'b1;
     end else begin
-      frame_done <= 1'b1;
-      if (REPEAT != 0) begin
-        x     <= 9'd0;
-        y     <= 9'd0;
-        step  <= MEMORY_WRITE_STEP;
-        state <= SETUP;
-      end else begin
-        state <= DONE;
-      end
+      state <= DONE;
     end
   endtask
 endmodule

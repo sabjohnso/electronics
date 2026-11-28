@@ -6,16 +6,19 @@ verilated_model(NAME ili9341_model
   TOP ili9341_tb
   SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ili9341.v
+    ${PROJECT_SOURCE_DIR}/gateware/window_writer/src/window_writer.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/ili9341_tb.v)
 verilated_model(NAME ili9341_display_model
   TOP ili9341_display_tb
   SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ili9341.v
+    ${PROJECT_SOURCE_DIR}/gateware/window_writer/src/window_writer.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/ili9341_display_tb.v)
 verilated_model(NAME ili9341_repeat_model
   TOP ili9341_repeat_tb
   SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/ili9341.v
+    ${PROJECT_SOURCE_DIR}/gateware/window_writer/src/window_writer.v
     ${CMAKE_CURRENT_SOURCE_DIR}/test/ili9341_repeat_tb.v)
 
 if(TARGET ili9341_model)

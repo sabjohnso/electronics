@@ -7,9 +7,10 @@ its README for the pin table).
 
 ## What it teaches
 
-- A frame loop: with `REPEAT = 1`, `gateware/ili9341` sends the memory
-  write command and a full frame again and again.  Its `frame_done` output
-  is high for one clock cycle after the last pixel of each frame.
+- A frame loop: with `REPEAT = 1`, `gateware/ili9341` sends the address
+  window, the memory write command and a full frame again and again.  It
+  uses `gateware/window_writer` for each frame.  Its `frame_done` output is
+  high for one clock cycle after the last pixel of each frame.
 - A change between frames: `gateware/scroller` adds 8 to an offset at each
   `frame_done`, and gives `colour_bars` the column (x + offset) mod 240.
   The offset never changes in the middle of a frame, so a frame never shows

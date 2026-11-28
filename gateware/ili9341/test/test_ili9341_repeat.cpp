@@ -28,17 +28,33 @@ std::vector<Word> frame_words() {
   return words;
 }
 
-// The setup, the first frame, then a memory write command and a frame for
-// each of the other frames.
+// The address window of the full display and the memory write command: the
+// last 11 words of the setup.
+std::vector<Word> window_words() {
+  const std::vector<Word> setup = setup_words(width, height);
+  return {setup.end() - 11, setup.end()};
+}
+
+// The setup and the first frame.  Then, for each of the other frames, the
+// address window, the memory write command and the frame.
 std::vector<Word> expected_words() {
   std::vector<Word> words = setup_words(width, height);
+  const std::vector<Word> window = window_words();
   const std::vector<Word> frame = frame_words();
   words.insert(words.end(), frame.begin(), frame.end());
   for (std::size_t f = 1; f < frames; ++f) {
-    words.push_back(command(0x2c));
+    words.insert(words.end(), window.begin(), window.end());
     words.insert(words.end(), frame.begin(), frame.end());
   }
   return words;
+}
+
+// The index in expected_words() of the last word of frame <f>.
+std::size_t last_word_of_frame(std::size_t f) {
+  const std::size_t setup_size = setup_words(width, height).size();
+  const std::size_t frame_size = 2 * width * height;
+  const std::size_t window_size = window_words().size();
+  return setup_size + (f + 1) * frame_size + f * window_size - 1;
 }
 
 // A limit far above the cycles that the expected words need, so that a
@@ -54,19 +70,17 @@ const std::vector<bool> always_ready{true};
 
 }  // namespace
 
-TEST_CASE("after the setup, the stream sends the memory write and a frame again") {
+TEST_CASE("after the setup, the stream sends the window and a frame again") {
   REQUIRE(words_of(run(always_ready).transfers) == expected_words());
 }
 
 TEST_CASE("frame_done is high once after the last byte of each frame") {
   const Recording recording = run(always_ready);
-  const std::size_t setup_size = setup_words(width, height).size();
-  const std::size_t frame_size = 2 * width * height;
 
   REQUIRE(recording.frame_done_cycles.size() >= frames - 1);
   for (std::size_t f = 0; f + 1 < frames; ++f) {
-    // The last byte of frame f, and the memory write command after it.
-    const std::size_t last = setup_size + (f + 1) * frame_size + f - 1;
+    // The last byte of frame f, and the first command after it.
+    const std::size_t last = last_word_of_frame(f);
     const std::size_t next_command = last + 1;
     const std::size_t done = recording.frame_done_cycles.at(f);
     REQUIRE(recording.transfers.at(last).cycle < done);
