@@ -41,6 +41,17 @@ life::Grid transposed(const life::Grid& grid) {
   return result;
 }
 
+// <grid> with each live cell dead and each dead cell alive.
+life::Grid complemented(const life::Grid& grid) {
+  life::Grid result{grid.width(), grid.height()};
+  for (std::size_t y = 0; y < grid.height(); ++y) {
+    for (std::size_t x = 0; x < grid.width(); ++x) {
+      result.set(x, y, !grid.alive(x, y));
+    }
+  }
+  return result;
+}
+
 const life::Grid glider = grid_of({
     ".#....",
     "..#...",
@@ -88,6 +99,14 @@ TEST_CASE("in Seeds, no live cell survives") {
         RC_ASSERT(!(grid.alive(x, y) && next.alive(x, y)));
       }
     }
+  });
+}
+
+TEST_CASE("Day & Night treats live and dead cells the same way") {
+  rc::prop("step(complement(g)) == complement(step(g))", [] {
+    const life::Grid grid = *life::test::grid();
+    RC_ASSERT(life::step(complemented(grid), life::day_and_night) ==
+              complemented(life::step(grid, life::day_and_night)));
   });
 }
 
