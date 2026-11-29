@@ -1,8 +1,8 @@
 # The model holds life_view_tb: the display path of a game of life, with
-# ili9341 and display_spi on a display of 16 x 12 pixels.
+# ili9341_display on a display of 16 x 12 pixels.
 verilated_model(NAME life_view_model
   TOP life_view_tb
-  MODULES life_view ili9341 display_spi
+  MODULES life_view ili9341_display
   SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/test/life_view_tb.v)
 

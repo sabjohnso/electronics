@@ -54,6 +54,8 @@ From generation 42, the circuit repeats each 36 generations.
   `grid_engine`.
 - `gateware/wireworld_view`: the colour of each pixel, from the cell under
   it.
+- `gateware/ili9341_display`: `ili9341` and `display_spi`, as for the
+  game of life.
 
 The design uses 545 of the 5280 logic cells and 15 of the 30 EBR (block
 RAM) blocks.

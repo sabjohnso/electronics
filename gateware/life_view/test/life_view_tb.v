@@ -1,6 +1,6 @@
 // The display path of a game of life on a display of 16 x 12 pixels: a grid
 // memory of 4 x 3 cells, which the test loads through <load_we>, life_view
-// with cells of 4 x 4 pixels, ili9341 and display_spi.  The grid memory
+// with cells of 4 x 4 pixels, and ili9341_display.  The grid memory
 // gives a cell one clock cycle after its address, as an EBR block does.
 // test_life_view.cpp uses the same sizes.
 module life_view_tb (
@@ -20,10 +20,6 @@ module life_view_tb (
   wire [8:0]  x;
   wire [8:0]  y;
   wire [15:0] colour;
-  wire        valid;
-  wire        dc_out;
-  wire [7:0]  data;
-  wire        ready;
 
   always @(posedge clk) begin
     if (load_we) grid[load_addr] <= load_data;
@@ -42,31 +38,20 @@ module life_view_tb (
       .colour   (colour)
   );
 
-  ili9341 #(
+  ili9341_display #(
       .WIDTH      (16),
       .HEIGHT     (12),
-      .WAIT_CYCLES(4)
-  ) display (
+      .WAIT_CYCLES(4),
+      .REPEAT     (0)
+  ) screen (
       .clk       (clk),
-      .valid     (valid),
-      .dc        (dc_out),
-      .data      (data),
-      .ready     (ready),
       .x         (x),
       .y         (y),
       .colour    (colour),
-      .frame_done(frame_done)
-  );
-
-  display_spi bus (
-      .clk  (clk),
-      .valid(valid),
-      .dc_in(dc_out),
-      .data (data),
-      .ready(ready),
-      .cs_n (cs_n),
-      .sck  (sck),
-      .mosi (mosi),
-      .dc   (dc)
+      .frame_done(frame_done),
+      .cs_n      (cs_n),
+      .sck       (sck),
+      .mosi      (mosi),
+      .dc        (dc)
   );
 endmodule

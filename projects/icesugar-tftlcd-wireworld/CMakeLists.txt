@@ -26,8 +26,7 @@ ice40_project(NAME icesugar-tftlcd-wireworld
   MODULES
     wireworld_engine
     wireworld_view
-    ili9341
-    display_spi
+    ili9341_display
   PCF ${PROJECT_SOURCE_DIR}/gateware/boards/icesugar/icesugar.pcf
   DEVICE up5k
   PACKAGE sg48)

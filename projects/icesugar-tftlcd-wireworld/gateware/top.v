@@ -62,38 +62,15 @@ module top (
       .colour   (colour)
   );
 
-  // The display bus.
-  wire       valid;
-  wire       dc_out;
-  wire [7:0] data;
-  wire       ready;
-
-  // 1 800 000 cycles of 12 MHz are 150 ms, more than the 120 ms that the
-  // data sheet requires after the reset and after the sleep out.
-  ili9341 #(
-      .WAIT_CYCLES(1_800_000),
-      .REPEAT     (1)
-  ) display (
+  ili9341_display #(.REPEAT(1)) screen (
       .clk       (clk),
-      .valid     (valid),
-      .dc        (dc_out),
-      .data      (data),
-      .ready     (ready),
       .x         (x),
       .y         (y),
       .colour    (colour),
-      .frame_done(frame_done)
-  );
-
-  display_spi display_bus (
-      .clk  (clk),
-      .valid(valid),
-      .dc_in(dc_out),
-      .data (data),
-      .ready(ready),
-      .cs_n (pmod2_12),
-      .sck  (pmod2_9),
-      .mosi (pmod2_11),
-      .dc   (pmod2_3)
+      .frame_done(frame_done),
+      .cs_n      (pmod2_12),
+      .sck       (pmod2_9),
+      .mosi      (pmod2_11),
+      .dc        (pmod2_3)
   );
 endmodule

@@ -29,8 +29,8 @@ bottom.
 - `gateware/life_engine`: the four grid memories, the seed, the stepper and
   the change of the grids at each frame. Each grid has two copies, because
   the display and the stepper read it at the same time.
-- `gateware/life_display`: all of the above, with `ili9341` and
-  `display_spi`, for any rule of the B/S family (`BIRTH`, `SURVIVE`). The
+- `gateware/life_display`: all of the above, with `ili9341_display`
+  (`ili9341` and `display_spi`), for any rule of the B/S family (`BIRTH`, `SURVIVE`). The
   top module of this project gives it the rule B3/S23.
   `icesugar-tftlcd-seeds` gives it B2/S, `icesugar-tftlcd-highlife` gives
   it B36/S23, `icesugar-tftlcd-daynight` gives it B3678/S34678,
@@ -39,7 +39,7 @@ bottom.
   `icesugar-tftlcd-2x2` gives it B36/S125, and
   `icesugar-tftlcd-replicator` gives it B1357/S1357.
 - `gateware/life_view`: the colour of each pixel, from the cell under it.
-  A test sends a frame through `ili9341` and `display_spi` to a model
+  A test sends a frame through `ili9341_display` to a model
   display, and compares each pixel with the grid.
 
 The design uses 881 of the 5280 logic cells and 20 of the 30 EBR (block
