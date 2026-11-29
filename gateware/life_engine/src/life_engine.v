@@ -8,8 +8,9 @@
 // grid has two copies: one for the display and one for life_step.  Each
 // write goes to both copies.
 //
-// At power-on, life_seed fills the current grid, and life_step then
-// computes the next grid.  At a <frame_done> pulse, if the next grid is
+// At a <seed_valid> pulse, life_seed fills the current grid from <seed>,
+// and life_step then computes the next grid.  Until then, the grids are
+// empty.  At a <frame_done> pulse, if the next grid is
 // complete, the two grids change roles and life_step computes the next
 // generation.  If it is not complete, the display shows the same grid
 // again.  Thus a frame never shows two generations.
@@ -19,6 +20,8 @@ module life_engine #(
     parameter integer ADDR_WIDTH = $clog2(WIDTH * HEIGHT)
 ) (
     input  wire                  clk,
+    input  wire [15:0]           seed,
+    input  wire                  seed_valid,
     input  wire                  frame_done,
     input  wire [ADDR_WIDTH-1:0] cell_addr,
     output wire                  cell_alive
@@ -29,7 +32,6 @@ module life_engine #(
 
   reg [1:0] state = SEEDING;
   reg       current = 1'b0;  // the grid pair that is current
-  reg       powered = 1'b0;  // low only in the first clock cycle
   reg       step_start = 1'b0;
 
   wire                  seed_done;
@@ -43,14 +45,13 @@ module life_engine #(
   wire [ADDR_WIDTH-1:0] step_write_addr;
   wire                  step_write_data;
 
-  always @(posedge clk) powered <= 1'b1;
-
   life_seed #(
       .WIDTH (WIDTH),
       .HEIGHT(HEIGHT)
-  ) seed (
+  ) seeder (
       .clk         (clk),
-      .start       (!powered),
+      .seed        (seed),
+      .start       (seed_valid),
       .done        (seed_done),
       .write_enable(seed_we),
       .write_addr  (seed_addr),

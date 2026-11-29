@@ -1,9 +1,11 @@
 // Conway's game of life on the POM-TFTLCD display: a torus of 60 x 80
 // cells, each a block of 4 x 4 pixels, white when alive and dark blue when
 // dead.  The display shows one generation in each frame, about 5 each
-// second.  A pseudo-random pattern starts the game at power-on.  Connect the
-// display connector of the module (J2) to PMOD2 of the iCESugar, as for
-// icesugar-tftlcd.
+// second.  A pseudo-random pattern starts the game at power-on and after
+// each push of S2.  Its seed is the count of 12 MHz clock cycles in 16
+// periods of the internal 10 kHz oscillator, which changes from one start
+// to the next.  Connect the display connector of the module (J2) to PMOD2
+// of the iCESugar, as for icesugar-tftlcd.
 module top (
     input  wire clk,       // 12 MHz
     output wire pmod2_12,  // CS (J2 pin 1), low selects the display
@@ -21,12 +23,31 @@ module top (
   wire        cell_alive;
   wire [15:0] colour;
   wire        frame_done;
+  wire        slow_clock;
+  wire [15:0] seed;
+  wire        seed_valid;
+
+  // The internal low-frequency oscillator, about 10 kHz.
+  SB_LFOSC oscillator (
+      .CLKLFPU(1'b1),
+      .CLKLFEN(1'b1),
+      .CLKLF  (slow_clock)
+  );
+
+  oscillator_seed #(.PERIODS(16)) seeder (
+      .clk  (clk),
+      .slow (slow_clock),
+      .seed (seed),
+      .valid(seed_valid)
+  );
 
   life_engine #(
       .WIDTH (COLUMNS),
       .HEIGHT(ROWS)
   ) engine (
       .clk       (clk),
+      .seed      (seed),
+      .seed_valid(seed_valid),
       .frame_done(frame_done),
       .cell_addr (cell_addr),
       .cell_alive(cell_alive)

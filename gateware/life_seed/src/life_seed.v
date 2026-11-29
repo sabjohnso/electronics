@@ -5,16 +5,17 @@
 // last cell, <done> is high for one clock cycle.
 //
 // A 16-bit Galois linear-feedback shift register (LFSR) with the
-// polynomial x^16 + x^14 + x^13 + x^11 + 1 (period 65 535) starts at SEED
-// and shifts once for each cell.  A cell is alive when the low 3 bits of
+// polynomial x^16 + x^14 + x^13 + x^11 + 1 (period 65 535) starts at <seed>
+// (not 0), which the module takes at <start>, and shifts once for each
+// cell.  A cell is alive when the low 3 bits of
 // the register are below 3: about 3 cells in 8.
 module life_seed #(
     parameter integer WIDTH = 60,
     parameter integer HEIGHT = 80,
-    parameter [15:0] SEED = 16'hace1,
     parameter integer ADDR_WIDTH = $clog2(WIDTH * HEIGHT)
 ) (
     input  wire                  clk,
+    input  wire [15:0]           seed,
     input  wire                  start,
     output reg                   done = 1'b0,
     output reg                   write_enable = 1'b0,
@@ -28,7 +29,7 @@ module life_seed #(
   localparam [1:0] IDLE = 2'd0, WRITE = 2'd1, FINISH = 2'd2;
 
   reg [1:0]            state = IDLE;
-  reg [15:0]           lfsr = SEED;
+  reg [15:0]           lfsr = 16'd1;
   reg [ADDR_WIDTH-1:0] address = 0;
 
   always @(posedge clk) begin
@@ -38,7 +39,7 @@ module life_seed #(
       IDLE: begin
         if (start) begin
           address <= 0;
-          lfsr    <= SEED;
+          lfsr    <= seed;
           state   <= WRITE;
         end
       end

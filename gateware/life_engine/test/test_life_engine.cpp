@@ -19,13 +19,23 @@ constexpr std::size_t height = 5;
 // More clock cycles than the seed or one generation needs.
 constexpr std::size_t long_frame = 5000;
 
-// The clock of a life_engine_tb, with a reader for the display port.
+// A seed for the tests that do not depend on its value.
+constexpr std::uint16_t any_seed = 0xace1;
+
+// The clock of a life_engine_tb, with a reader for the display port.  The
+// engine gets <seed> after a few cycles, as from oscillator_seed.
 class Engine {
  public:
-  Engine() {
+  explicit Engine(std::uint16_t seed = any_seed) {
     bench_.clk = 0;
     bench_.frame_done = 0;
+    bench_.seed_valid = 0;
     bench_.eval();
+    wait(10);
+    bench_.seed = seed;
+    bench_.seed_valid = 1;
+    tick();
+    bench_.seed_valid = 0;
   }
 
   void wait(std::size_t cycles) {
@@ -95,5 +105,17 @@ TEST_CASE("with short frames, a frame shows the grid before or its step") {
                RC_ASSERT(shown == previous || shown == life::step(previous));
                previous = shown;
              }
+           });
+}
+
+TEST_CASE("the first grid depends only on the seed") {
+  rc::prop("first(a) == first(b) exactly when a == b",
+           [](std::uint16_t a, std::uint16_t b) {
+             RC_PRE(a != 0 && b != 0);
+             Engine first{a};
+             Engine second{b};
+             first.wait(long_frame);
+             second.wait(long_frame);
+             RC_ASSERT((first.shown() == second.shown()) == (a == b));
            });
 }

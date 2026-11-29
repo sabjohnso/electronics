@@ -5,7 +5,7 @@ Conway's game of life on a torus of 60 × 80 cells, and shows it on the
 POM-TFTLCD display. Each cell is a block of 4 × 4 pixels, white when it is
 alive and dark blue when it is dead. The display shows one generation in
 each frame, about 5 generations each second. A pseudo-random pattern starts
-the game at power-on. Push S2 to start again with the same pattern.
+the game at power-on. Push S2 to start again with a new pattern.
 
 The bounds are periodic: a glider that leaves the display at the right
 edge comes back at the left edge, and the same is true for the top and the
@@ -19,8 +19,12 @@ bottom.
 - `gateware/life_step`: one generation from one grid memory into another,
   in about 27 clock cycles for each cell. A property test compares it with
   `libs/life` on a 7 × 5 torus.
+- `gateware/oscillator_seed`: the seed of each game. S2 resets the whole
+  FPGA, so no register keeps a value from one game to the next. The seed is
+  the count of 12 MHz clock cycles in 16 periods of the internal 10 kHz
+  oscillator (`SB_LFOSC`), which runs independently of the 12 MHz clock.
 - `gateware/life_seed`: the pseudo-random start pattern, from a 16-bit
-  linear-feedback shift register (LFSR).
+  linear-feedback shift register (LFSR) that starts at the seed.
 - `gateware/life_engine`: the four grid memories, the seed, the stepper and
   the change of the grids at each frame. Each grid has two copies, because
   the display and the stepper read it at the same time.
@@ -28,7 +32,7 @@ bottom.
   A test sends a frame through `ili9341` and `display_spi` to a model
   display, and compares each pixel with the grid.
 
-The design uses 578 of the 5280 logic cells and 8 of the 30 EBR (block
+The design uses 645 of the 5280 logic cells and 8 of the 30 EBR (block
 RAM) blocks.
 
 ## Connect, build and flash
@@ -44,7 +48,5 @@ cp build/projects/icesugar-tftlcd-life/icesugar-tftlcd-life/icesugar-tftlcd-life
 
 ## Things to try
 
-- Change `SEED` of `life_seed` (in `gateware/life_engine/src/life_engine.v`)
-  for another start pattern.
 - Change `CELL` in `gateware/top.v` to 8 for a grid of 30 × 40 larger
   cells.

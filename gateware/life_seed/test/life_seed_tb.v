@@ -2,6 +2,7 @@
 // size.
 module life_seed_tb (
     input  wire       clk,
+    input  wire [15:0] seed,
     input  wire       start,
     output wire       done,
     output wire       write_enable,
@@ -13,6 +14,7 @@ module life_seed_tb (
       .HEIGHT(15)
   ) dut (
       .clk         (clk),
+      .seed        (seed),
       .start       (start),
       .done        (done),
       .write_enable(write_enable),
