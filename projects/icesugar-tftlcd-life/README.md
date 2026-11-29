@@ -17,7 +17,8 @@ bottom.
   Property tests check the laws of the torus for random rules: a shift of
   the grid, and the transpose of a square grid, commute with `step`.
 - `gateware/life_step`: one generation from one grid memory into another,
-  in about 27 clock cycles for each cell. A property test compares it with
+  in about 27 clock cycles for each cell. `gateware/moore_step` does the
+  scan, and `life_step` gives the rule. A property test compares it with
   `libs/life` on a 7 × 5 torus.
 - `gateware/oscillator_seed`: the seed of each game. S2 resets the whole
   FPGA, so no register keeps a value from one game to the next. The seed is

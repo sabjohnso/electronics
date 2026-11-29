@@ -44,7 +44,8 @@ From generation 42, the circuit repeats each 36 generations.
 - `tools/wireworld_rom.cpp`: `wireworld-rom` writes `circuit.txt` as the
   Verilog read-only memory `start_circuit` at each build.
 - `gateware/wireworld_step`: one generation from one grid memory into
-  another, with 2-bit cells. A property test compares it with
+  another, with 2-bit cells. `gateware/moore_step` does the scan, as for
+  `life_step`. A property test compares it with
   `libs/wireworld` on a 7 × 5 torus.
 - `gateware/rom_loader`: copies the start circuit into the current grid.
 - `gateware/grid_engine`: the four grid memories and the change of the
