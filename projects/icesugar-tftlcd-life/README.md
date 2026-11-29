@@ -34,8 +34,9 @@ bottom.
   `icesugar-tftlcd-seeds` gives it B2/S, `icesugar-tftlcd-highlife` gives
   it B36/S23, `icesugar-tftlcd-daynight` gives it B3678/S34678,
   `icesugar-tftlcd-diamoeba` gives it B35678/S5678,
-  `icesugar-tftlcd-morley` gives it B368/S245, and
-  `icesugar-tftlcd-2x2` gives it B36/S125.
+  `icesugar-tftlcd-morley` gives it B368/S245,
+  `icesugar-tftlcd-2x2` gives it B36/S125, and
+  `icesugar-tftlcd-replicator` gives it B1357/S1357.
 - `gateware/life_view`: the colour of each pixel, from the cell under it.
   A test sends a frame through `ili9341` and `display_spi` to a model
   display, and compares each pixel with the grid.

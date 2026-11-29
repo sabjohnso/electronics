@@ -26,10 +26,11 @@ cp build/projects/icesugar-tftlcd-seeds/icesugar-tftlcd-seeds/icesugar-tftlcd-se
 
 ## Things to try
 
-- Other rules of the family in `gateware/top.v`, for example Replicator
-  (B1357/S1357: `BIRTH` 9'b010101010, `SURVIVE` 9'b010101010).
+- Other rules of the family in `gateware/top.v`, for example Life without
+  Death (B3/S012345678: `BIRTH` 9'b000001000, `SURVIVE` 9'b111111111).
   `icesugar-tftlcd-highlife` shows HighLife (B36/S23),
   `icesugar-tftlcd-daynight` shows Day & Night (B3678/S34678),
   `icesugar-tftlcd-diamoeba` shows Diamoeba (B35678/S5678),
-  `icesugar-tftlcd-morley` shows Morley (B368/S245), and
-  `icesugar-tftlcd-2x2` shows 2x2 (B36/S125).
+  `icesugar-tftlcd-morley` shows Morley (B368/S245),
+  `icesugar-tftlcd-2x2` shows 2x2 (B36/S125), and
+  `icesugar-tftlcd-replicator` shows Replicator (B1357/S1357).
