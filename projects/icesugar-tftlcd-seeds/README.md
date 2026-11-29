@@ -26,8 +26,9 @@ cp build/projects/icesugar-tftlcd-seeds/icesugar-tftlcd-seeds/icesugar-tftlcd-se
 
 ## Things to try
 
-- Other rules of the family in `gateware/top.v`, for example Morley
-  (B368/S245: `BIRTH` 9'b101001000, `SURVIVE` 9'b000110100).
+- Other rules of the family in `gateware/top.v`, for example 2x2
+  (B36/S125: `BIRTH` 9'b001001000, `SURVIVE` 9'b000100110).
   `icesugar-tftlcd-highlife` shows HighLife (B36/S23),
-  `icesugar-tftlcd-daynight` shows Day & Night (B3678/S34678), and
-  `icesugar-tftlcd-diamoeba` shows Diamoeba (B35678/S5678).
+  `icesugar-tftlcd-daynight` shows Day & Night (B3678/S34678),
+  `icesugar-tftlcd-diamoeba` shows Diamoeba (B35678/S5678), and
+  `icesugar-tftlcd-morley` shows Morley (B368/S245).
