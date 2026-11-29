@@ -2,7 +2,11 @@
 // gateware.  libs/cek/src/cek/image.hpp gives the word format of the image,
 // and libs/cek/src/cek/machine.hpp gives the heap layout, the transitions
 // and the count of steps; this module does the same transitions, with the
-// same heap cells, in the same order of checks.
+// same heap cells, in the same order of checks, and the same garbage
+// collector: when the current half of the heap is full at the start of a
+// transition that evaluates a node, the machine copies the live cells to
+// the other half (Cheney's algorithm, one heap access in each clock cycle).
+// Unlike the C++ machine, the gateware does not clear the old half.
 //
 // A <start> pulse while the machine is idle evaluates the image from
 // address 0, with at most <fuel> transitions.  At the end, <done> is high
@@ -46,33 +50,69 @@ module cek #(
                    NOT_A_FUNCTION = 3'd3, NOT_AN_INTEGER = 3'd4,
                    HEAP_FULL = 3'd5, OUT_OF_FUEL = 3'd6, BAD_TERM = 3'd7;
 
-  localparam [4:0]
-      IDLE         = 5'd0,   // wait for start
-      STEP         = 5'd1,   // count a transition, and begin it
-      EVAL_WAIT    = 5'd2,   // read the control node
-      EVAL         = 5'd3,
-      LITERAL_WAIT = 5'd4,   // read the value of a literal
-      LITERAL_READ = 5'd5,
-      LOOK_UP      = 5'd6,   // walk the environment
-      LINK_WAIT    = 5'd7,
-      LINK_READ    = 5'd8,
-      VALUE_WAIT   = 5'd9,   // read the two words of a value
-      VALUE_READ   = 5'd10,
-      FRAME_WAIT   = 5'd11,  // read the four words of a frame
-      FRAME_READ   = 5'd12,
-      DISPATCH     = 5'd13,  // give the value to the frame
-      WRITE        = 5'd14,  // write the four words of a cell
-      NODE_FETCH   = 5'd15,  // evaluate the part at the payload of <node>
-      NODE_WAIT    = 5'd16,
-      NODE_READ    = 5'd17,
-      OTHER_FETCH  = 5'd18,  // evaluate the other branch of <node>
-      OTHER_WAIT   = 5'd19,
-      OTHER_READ   = 5'd20,
-      OPERATOR_FETCH = 5'd21,  // add or subtract, from the form of <node>
-      OPERATOR_WAIT  = 5'd22,
-      OPERATOR_READ  = 5'd23;
+  localparam [5:0]
+      IDLE         = 6'd0,   // wait for start
+      STEP         = 6'd1,   // count a transition, and begin it
+      EVAL_WAIT    = 6'd2,   // read the control node
+      EVAL         = 6'd3,
+      LITERAL_WAIT = 6'd4,   // read the value of a literal
+      LITERAL_READ = 6'd5,
+      LOOK_UP      = 6'd6,   // walk the environment
+      LINK_WAIT    = 6'd7,
+      LINK_READ    = 6'd8,
+      VALUE_WAIT   = 6'd9,   // read the two words of a value
+      VALUE_READ   = 6'd10,
+      FRAME_WAIT   = 6'd11,  // read the four words of a frame
+      FRAME_READ   = 6'd12,
+      DISPATCH     = 6'd13,  // give the value to the frame
+      WRITE        = 6'd14,  // write the four words of a cell
+      NODE_FETCH   = 6'd15,  // evaluate the part at the payload of <node>
+      NODE_WAIT    = 6'd16,
+      NODE_READ    = 6'd17,
+      OTHER_FETCH  = 6'd18,  // evaluate the other branch of <node>
+      OTHER_WAIT   = 6'd19,
+      OTHER_READ   = 6'd20,
+      OPERATOR_FETCH = 6'd21,  // add or subtract, from the form of <node>
+      OPERATOR_WAIT  = 6'd22,
+      OPERATOR_READ  = 6'd23,
+      // The collector.
+      COLLECT        = 6'd24,  // forward the continuation
+      COLLECT_ROOT   = 6'd25,  // forward the environment
+      COLLECT_ROOTS  = 6'd26,
+      SCAN           = 6'd27,  // forward the fields of the next copy
+      SCAN_KIND_WAIT = 6'd28,
+      SCAN_KIND      = 6'd29,
+      SCAN_WORD1_WAIT = 6'd30,
+      SCAN_WORD1     = 6'd31,
+      SCAN_PUT1      = 6'd32,
+      SCAN_WORD2     = 6'd33,
+      SCAN_WORD2_WAIT = 6'd34,
+      SCAN_WORD2_READ = 6'd35,
+      SCAN_PUT2      = 6'd36,
+      SCAN_WORD3     = 6'd37,
+      SCAN_WORD3_WAIT = 6'd38,
+      SCAN_WORD3_READ = 6'd39,
+      SCAN_PUT3      = 6'd40,
+      SCAN_NEXT      = 6'd41,
+      COLLECTED      = 6'd42,
+      FORWARD        = 6'd43,  // <forward_result> = the copy of <forward_cell>
+      FORWARD_WAIT   = 6'd44,
+      FORWARD_KIND   = 6'd45,
+      FORWARDED_WAIT = 6'd46,
+      FORWARDED_READ = 6'd47,
+      COPY_WAIT      = 6'd48,
+      COPY_READ      = 6'd49,
+      MARK           = 6'd50,
+      MARK_ADDRESS   = 6'd51;
 
-  reg [4:0]  state = IDLE;
+  // During a collection, the first word of a cell that has a copy.
+  localparam [15:0] FORWARDED = 16'd6;
+
+  // The cells of each half: cells 1 to HALF, and HALF + 1 to 2 * HALF.
+  localparam integer HALF = (HEAP_CELLS - 1) / 2;
+  localparam [15:0] HALF_CELLS = HALF[15:0];
+
+  reg [5:0]  state = IDLE;
   reg [31:0] steps = 32'd0;
 
   // The machine state.
@@ -83,6 +123,7 @@ module cek #(
   reg [15:0] value_first = 16'd0;   // 0, or 0x8000 | lambda node
   reg [15:0] value_second = 16'd0;  // the integer, or the environment
   reg [15:0] next_cell = 16'd1;     // cell 0 is the empty pointer
+  reg [15:0] limit = 16'd1 + HALF_CELLS;  // the end of the current half
 
   // The work of one transition.
   reg [15:0] frame_kind = 16'd0;
@@ -95,10 +136,20 @@ module cek #(
   reg [15:0] node_environment = 16'd0;
   reg [15:0] cell_words [0:3];
   reg [15:0] write_cell = 16'd0;
-  reg [4:0]  after_write = IDLE;
+  reg [5:0]  after_write = IDLE;
+
+  // The work of a collection.
+  reg [15:0] free_cell = 16'd0;  // the next copy
+  reg [15:0] scan = 16'd0;       // the next copy to scan
+  reg [15:0] scan_kind = 16'd0;  // the first word of that copy
+  reg [15:0] forward_cell = 16'd0;
+  reg [15:0] forward_result = 16'd0;
+  reg [5:0]  forward_return = IDLE;
 
   wire [15:0] image_end = {2'b00, image_size};
-  wire        heap_has_room = {16'd0, next_cell} < HEAP_CELLS;
+  wire        heap_has_room = next_cell < limit;
+  wire [15:0] other_half = limit == 16'd1 + HALF_CELLS ? 16'd1 + HALF_CELLS
+                                                       : 16'd1;
   wire        value_is_integer = !value_first[15];
 
   // The heap address of word <word> of cell <pointer>.
@@ -120,26 +171,15 @@ module cek #(
           environment  <= 16'd0;
           continuation <= 16'd0;
           next_cell    <= 16'd1;
+          limit        <= 16'd1 + HALF_CELLS;
           state        <= STEP;
         end
       end
 
       STEP: begin
-        if (steps == fuel) begin
-          finish(OUT_OF_FUEL, 16'd0);
-        end else begin
-          steps <= steps + 32'd1;
-          if (evaluating) begin
-            fetch(control, EVAL_WAIT);
-          end else if (continuation == 16'd0) begin
-            if (value_is_integer) finish(INTEGER, value_second);
-            else finish(CLOSURE, 16'd0);
-          end else begin
-            word_index <= 2'd0;
-            heap_addr  <= cell_word(continuation, 2'd0);
-            state      <= FRAME_WAIT;
-          end
-        end
+        if (steps == fuel) finish(OUT_OF_FUEL, 16'd0);
+        else if (evaluating && next_cell == limit) state <= COLLECT;
+        else transition();
       end
 
       // Evaluate the control node.
@@ -282,13 +322,191 @@ module cek #(
         state        <= STEP;
       end
 
+      // Copy the live cells to the other half: first the roots, then the
+      // cells that the copies point to, in the order of the copies.
+      COLLECT: begin
+        free_cell      <= other_half;
+        scan           <= other_half;
+        forward_cell   <= continuation;
+        forward_return <= COLLECT_ROOT;
+        state          <= FORWARD;
+      end
+      COLLECT_ROOT: begin
+        continuation   <= forward_result;
+        forward_cell   <= environment;
+        forward_return <= COLLECT_ROOTS;
+        state          <= FORWARD;
+      end
+      COLLECT_ROOTS: begin
+        environment <= forward_result;
+        state       <= SCAN;
+      end
+      SCAN: begin
+        if (scan == free_cell) begin
+          state <= COLLECTED;
+        end else begin
+          heap_addr <= cell_word(scan, 2'd0);
+          state     <= SCAN_KIND_WAIT;
+        end
+      end
+      SCAN_KIND_WAIT: state <= SCAN_KIND;
+      SCAN_KIND: begin
+        scan_kind <= heap_rdata;
+        heap_addr <= cell_word(scan, 2'd1);
+        state     <= SCAN_WORD1_WAIT;
+      end
+      SCAN_WORD1_WAIT: state <= SCAN_WORD1;
+      // An environment cell: word 1 if the value is a closure, then word 2.
+      // A frame: word 2 if it is a pointer, then word 3.
+      SCAN_WORD1: begin
+        if (!is_frame(scan_kind)) begin
+          if (scan_kind[15]) begin
+            forward_cell   <= heap_rdata;
+            forward_return <= SCAN_PUT1;
+            state          <= FORWARD;
+          end else begin
+            state <= SCAN_WORD2;
+          end
+        end else if (word2_is_pointer(scan_kind, heap_rdata[15])) begin
+          state <= SCAN_WORD2;
+        end else begin
+          state <= SCAN_WORD3;
+        end
+      end
+      SCAN_PUT1: put(2'd1, SCAN_WORD2);
+      SCAN_WORD2: begin
+        heap_addr <= cell_word(scan, 2'd2);
+        state     <= SCAN_WORD2_WAIT;
+      end
+      SCAN_WORD2_WAIT: state <= SCAN_WORD2_READ;
+      SCAN_WORD2_READ: begin
+        forward_cell   <= heap_rdata;
+        forward_return <= SCAN_PUT2;
+        state          <= FORWARD;
+      end
+      SCAN_PUT2: put(2'd2, is_frame(scan_kind) ? SCAN_WORD3 : SCAN_NEXT);
+      SCAN_WORD3: begin
+        heap_addr <= cell_word(scan, 2'd3);
+        state     <= SCAN_WORD3_WAIT;
+      end
+      SCAN_WORD3_WAIT: state <= SCAN_WORD3_READ;
+      SCAN_WORD3_READ: begin
+        forward_cell   <= heap_rdata;
+        forward_return <= SCAN_PUT3;
+        state          <= FORWARD;
+      end
+      SCAN_PUT3: put(2'd3, SCAN_NEXT);
+      SCAN_NEXT: begin
+        scan  <= scan + 16'd1;
+        state <= SCAN;
+      end
+      COLLECTED: begin
+        next_cell <= free_cell;
+        limit     <= other_half + HALF_CELLS;
+        transition();
+      end
+
+      // <forward_result> = the copy of <forward_cell>; the first time, copy
+      // the cell and mark it with FORWARDED and the address of the copy.
+      FORWARD: begin
+        if (forward_cell == 16'd0) begin
+          forward_result <= 16'd0;
+          state          <= forward_return;
+        end else begin
+          heap_addr <= cell_word(forward_cell, 2'd0);
+          state     <= FORWARD_WAIT;
+        end
+      end
+      FORWARD_WAIT: state <= FORWARD_KIND;
+      FORWARD_KIND: begin
+        heap_addr <= cell_word(forward_cell, 2'd1);
+        if (heap_rdata == FORWARDED) begin
+          state <= FORWARDED_WAIT;
+        end else begin
+          cell_words[0] <= heap_rdata;
+          word_index    <= 2'd1;
+          state         <= COPY_WAIT;
+        end
+      end
+      FORWARDED_WAIT: state <= FORWARDED_READ;
+      FORWARDED_READ: begin
+        forward_result <= heap_rdata;
+        state          <= forward_return;
+      end
+      COPY_WAIT: state <= COPY_READ;
+      COPY_READ: begin
+        cell_words[word_index] <= heap_rdata;
+        if (word_index == 2'd3) begin
+          write_cell  <= free_cell;
+          word_index  <= 2'd0;
+          after_write <= MARK;
+          state       <= WRITE;
+        end else begin
+          word_index <= word_index + 2'd1;
+          heap_addr  <= cell_word(forward_cell, word_index + 2'd1);
+          state      <= COPY_WAIT;
+        end
+      end
+      MARK: begin
+        heap_we    <= 1'b1;
+        heap_addr  <= cell_word(forward_cell, 2'd0);
+        heap_wdata <= FORWARDED;
+        state      <= MARK_ADDRESS;
+      end
+      MARK_ADDRESS: begin
+        heap_we        <= 1'b1;
+        heap_addr      <= cell_word(forward_cell, 2'd1);
+        heap_wdata     <= free_cell;
+        forward_result <= free_cell;
+        free_cell      <= free_cell + 16'd1;
+        state          <= forward_return;
+      end
+
       default: state <= IDLE;
     endcase
   end
 
+  // Counts a transition, and begins it: evaluate the control node, or give
+  // the value to the continuation.
+  task transition;
+    steps <= steps + 32'd1;
+    if (evaluating) begin
+      fetch(control, EVAL_WAIT);
+    end else if (continuation == 16'd0) begin
+      if (value_is_integer) finish(INTEGER, value_second);
+      else finish(CLOSURE, 16'd0);
+    end else begin
+      word_index <= 2'd0;
+      heap_addr  <= cell_word(continuation, 2'd0);
+      state      <= FRAME_WAIT;
+    end
+  endtask
+
+  // Writes <forward_result> to word <word> of the copy <scan>.
+  task put(input [1:0] word, input [5:0] then_state);
+    heap_we    <= 1'b1;
+    heap_addr  <= cell_word(scan, word);
+    heap_wdata <= forward_result;
+    state      <= then_state;
+  endtask
+
+  // A frame has a kind from 1 to 5; an environment cell starts with a
+  // value word, 0 or at least 0x8000.
+  function automatic is_frame(input [15:0] first);
+    is_frame = first >= ARGUMENT && first <= BRANCH;
+  endfunction
+
+  // Word 2 of a frame is a pointer in an argument, left or branch frame,
+  // and in a function frame with a closure.
+  function automatic word2_is_pointer(input [15:0] kind,
+                                      input closure);
+    word2_is_pointer = kind == ARGUMENT || kind == LEFT || kind == BRANCH ||
+                       (kind == FUNCTION && closure);
+  endfunction
+
   // Reads the image word at <address>, or stops with bad_term when the
   // address is outside the image.
-  task fetch(input [15:0] address, input [4:0] wait_state);
+  task fetch(input [15:0] address, input [5:0] wait_state);
     if (address < image_end) begin
       image_addr <= address[12:0];
       state      <= wait_state;
@@ -327,14 +545,14 @@ module cek #(
   // Writes the frame [kind, x, y, continuation] to the next cell, and makes
   // it the continuation.  The caller checks that the heap has room.
   task push(input [15:0] kind, input [15:0] x, input [15:0] y,
-            input [4:0] then_state);
+            input [5:0] then_state);
     write(kind, x, y, continuation, then_state);
     continuation <= next_cell;
   endtask
 
   // Writes four words to the next cell, then goes to <then_state>.
   task write(input [15:0] a, input [15:0] b, input [15:0] c, input [15:0] d,
-             input [4:0] then_state);
+             input [5:0] then_state);
     cell_words[0] <= a;
     cell_words[1] <= b;
     cell_words[2] <= c;
