@@ -2,24 +2,25 @@
 // starts at 0 and increases by 1, modulo 8, after each STEP_CYCLES rising
 // edges of <clk>.  Bit 0 is red, bit 1 is green and bit 2 is blue; a 1
 // turns the channel on.
+//
+// tick marks the last cycle of each step, and colour_counter goes to the
+// next colour at that pulse.
 module colour_step #(
     parameter integer STEP_CYCLES = 1
 ) (
     input  wire       clk,
-    output reg  [2:0] colour = 3'd0
+    output wire [2:0] colour
 );
-  localparam integer COUNT_WIDTH = $clog2(STEP_CYCLES + 1);
-  localparam integer LAST = STEP_CYCLES - 1;
-  localparam [COUNT_WIDTH-1:0] LAST_COUNT = LAST[COUNT_WIDTH-1:0];
+  wire step_done;
 
-  reg [COUNT_WIDTH-1:0] count = 0;
+  tick #(.PERIOD_CYCLES(STEP_CYCLES)) step (
+      .clk  (clk),
+      .pulse(step_done)
+  );
 
-  always @(posedge clk) begin
-    if (count == LAST_COUNT) begin
-      count  <= 0;
-      colour <= colour + 3'd1;
-    end else begin
-      count <= count + 1'b1;
-    end
-  end
+  colour_counter counter (
+      .clk    (clk),
+      .advance(step_done),
+      .colour (colour)
+  );
 endmodule
