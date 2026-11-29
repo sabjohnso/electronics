@@ -30,8 +30,9 @@ bottom.
   the display and the stepper read it at the same time.
 - `gateware/life_display`: all of the above, with `ili9341` and
   `display_spi`, for any rule of the B/S family (`BIRTH`, `SURVIVE`). The
-  top module of this project gives it the rule B3/S23, and
-  `icesugar-tftlcd-seeds` gives it B2/S.
+  top module of this project gives it the rule B3/S23.
+  `icesugar-tftlcd-seeds` gives it B2/S, `icesugar-tftlcd-highlife` gives
+  it B36/S23, and `icesugar-tftlcd-daynight` gives it B3678/S34678.
 - `gateware/life_view`: the colour of each pixel, from the cell under it.
   A test sends a frame through `ili9341` and `display_spi` to a model
   display, and compares each pixel with the grid.
