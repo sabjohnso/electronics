@@ -35,6 +35,15 @@ inline Term sum_to(std::uint16_t n) {
   return application(application(fixed_point(), step), literal(n));
 }
 
+// countdown = Z (\self. \n. if_zero n 0 (self (n - 1))): the recursive
+// call is a tail call, so the live cells do not increase.
+inline Term countdown(std::uint16_t n) {
+  const Term step = lambda(lambda(if_zero(
+      variable(0), literal(0),
+      application(variable(1), sub(variable(0), literal(1))))));
+  return application(application(fixed_point(), step), literal(n));
+}
+
 // (\x. x x) (\x. x x) does not end.
 inline Term omega() {
   const Term self = lambda(application(variable(0), variable(0)));

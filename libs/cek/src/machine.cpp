@@ -1,5 +1,7 @@
 #include <cek/machine.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -29,6 +31,7 @@ enum Kind : std::uint16_t {
   left_kind = 3,
   right_kind = 4,
   branch_kind = 5,
+  forwarded_kind = 6,  // during a collection: the cell has a copy
 };
 
 struct Value {
@@ -39,12 +42,18 @@ struct Value {
 class Machine {
  public:
   Machine(std::span<const std::uint16_t> image, std::size_t heap_cells)
-      : image_{image}, heap_(heap_cells * cell_words, 0) {}
+      : image_{image},
+        heap_(heap_cells * cell_words, 0),
+        half_cells_{heap_cells > 0 ? (heap_cells - 1) / 2 : 0},
+        limit_{1 + half_cells_} {}
 
   Outcome run(std::size_t fuel) {
     for (std::size_t steps = 0; !stop_; ++steps) {
       if (steps == fuel) {
         return {Result::out_of_fuel, 0};
+      }
+      if (evaluating_ && next_cell_ == limit_) {
+        collect();
       }
       step();
     }
@@ -223,11 +232,73 @@ class Machine {
   }
 
   std::optional<std::uint16_t> allocate() {
-    if (next_cell_ * cell_words >= heap_.size()) {
+    if (next_cell_ == limit_) {
       finish({Result::heap_full, 0});
       return std::nullopt;
     }
     return static_cast<std::uint16_t>(next_cell_++);
+  }
+
+  // Copies the live cells to the other half, and continues there.
+  void collect() {
+    const std::size_t start = limit_ == 1 + half_cells_ ? 1 + half_cells_ : 1;
+    free_cell_ = start;
+    continuation_ = forward(continuation_);
+    environment_ = forward(environment_);
+    for (std::size_t scan = start; scan < free_cell_; ++scan) {
+      forward_fields(static_cast<std::uint16_t>(scan));
+    }
+    clear_half(start == 1 ? 1 + half_cells_ : 1);
+    next_cell_ = free_cell_;
+    limit_ = start + half_cells_;
+  }
+
+  // Writes zeros to the half that starts at <start>.  No live pointer
+  // refers to it after a collection, so this has no effect on a correct
+  // machine.  A pointer that the collector did not forward then reads
+  // zeros, and the tests see the difference; the gateware does not clear.
+  void clear_half(std::size_t start) {
+    std::fill(heap_.begin() + static_cast<std::ptrdiff_t>(start * cell_words),
+              heap_.begin() +
+                  static_cast<std::ptrdiff_t>((start + half_cells_) * cell_words),
+              std::uint16_t{0});
+  }
+
+  // The copy of <cell> in the other half; the first call copies it.
+  std::uint16_t forward(std::uint16_t cell) {
+    if (cell == empty) {
+      return empty;
+    }
+    if (field(cell, 0) == forwarded_kind) {
+      return field(cell, 1);
+    }
+    const auto copy = static_cast<std::uint16_t>(free_cell_++);
+    set_cell(copy, field(cell, 0), field(cell, 1), field(cell, 2),
+             field(cell, 3));
+    set_field(cell, 0, forwarded_kind);
+    set_field(cell, 1, copy);
+    return copy;
+  }
+
+  // Forwards the pointer fields of the copy <cell>.
+  void forward_fields(std::uint16_t cell) {
+    const std::uint16_t first = field(cell, 0);
+    const bool is_frame = first >= argument_kind && first <= branch_kind;
+    if (!is_frame) {  // an environment cell
+      if (first & closure_flag) {
+        set_field(cell, 1, forward(field(cell, 1)));
+      }
+      set_field(cell, 2, forward(field(cell, 2)));
+      return;
+    }
+    const bool y_is_pointer =
+        first == argument_kind || first == left_kind ||
+        first == branch_kind ||
+        (first == function_kind && (field(cell, 1) & closure_flag));
+    if (y_is_pointer) {
+      set_field(cell, 2, forward(field(cell, 2)));
+    }
+    set_field(cell, 3, forward(field(cell, 3)));
   }
 
   std::optional<std::uint16_t> fetch(std::size_t address) {
@@ -240,6 +311,10 @@ class Machine {
 
   std::uint16_t field(std::uint16_t cell, std::size_t index) const {
     return heap_[cell * cell_words + index];
+  }
+
+  void set_field(std::uint16_t cell, std::size_t index, std::uint16_t word) {
+    heap_[cell * cell_words + index] = word;
   }
 
   void set_cell(std::uint16_t cell, std::uint16_t a, std::uint16_t b,
@@ -255,7 +330,10 @@ class Machine {
 
   std::span<const std::uint16_t> image_;
   std::vector<std::uint16_t> heap_;
+  std::size_t half_cells_;
   std::size_t next_cell_ = 1;  // cell 0 is the empty pointer
+  std::size_t limit_;          // the end of the current half
+  std::size_t free_cell_ = 0;  // during a collection: the next copy
 
   bool evaluating_ = true;
   std::uint16_t control_ = 0;

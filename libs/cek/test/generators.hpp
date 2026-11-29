@@ -3,10 +3,21 @@
 // RapidCheck generators for cek terms.
 
 #include <cek/term.hpp>
+#include <cek/text.hpp>
 
 #include <rapidcheck.h>
 
 #include <cstdint>
+#include <ostream>
+
+namespace cek {
+
+// RapidCheck shows a counterexample term in the text syntax.
+inline void showValue(const Term& term, std::ostream& out) {
+  out << print(term);
+}
+
+}  // namespace cek
 
 namespace cek::test {
 
