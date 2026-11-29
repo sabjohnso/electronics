@@ -1,6 +1,9 @@
-// One generation of Conway's game of life on a torus of WIDTH x HEIGHT
-// cells, as life::step in libs/life: the 8 neighbour positions of (x, y)
-// are ((x + dx) mod WIDTH, (y + dy) mod HEIGHT).  The cell (x, y) is at the
+// One generation of a game of life on a torus of WIDTH x HEIGHT cells, as
+// life::step in libs/life: the 8 neighbour positions of (x, y) are
+// ((x + dx) mod WIDTH, (y + dy) mod HEIGHT).  BIRTH and SURVIVE give the
+// rule as life::Rule does: bit n is set when a count of n live neighbours
+// makes a dead cell alive, or keeps a live cell alive.  The default is
+// Conway's game, B3/S23.  The cell (x, y) is at the
 // address y * WIDTH + x of both grid memories.
 //
 // A <start> pulse while the module is idle computes the next grid from the
@@ -14,6 +17,8 @@
 module life_step #(
     parameter integer WIDTH = 60,
     parameter integer HEIGHT = 80,
+    parameter [8:0] BIRTH = 9'b000001000,
+    parameter [8:0] SURVIVE = 9'b000001100,
     parameter integer ADDR_WIDTH = $clog2(WIDTH * HEIGHT)
 ) (
     input  wire                  clk,
@@ -99,7 +104,7 @@ module life_step #(
       count        = neighbours + {3'd0, read_data};
       write_enable <= 1'b1;
       write_addr   <= address_of(x, y);
-      write_data   <= count == 4'd3 || (alive && count == 4'd2);
+      write_data   <= alive ? SURVIVE[count] : BIRTH[count];
       dx           <= 2'd0;
       dy           <= 2'd0;
       if (x != LAST_X) begin

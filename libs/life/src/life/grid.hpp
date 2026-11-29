@@ -5,11 +5,16 @@
 // The neighbours of the cell (x, y) are the 8 positions
 // ((x + dx) mod width, (y + dy) mod height) for dx, dy in {-1, 0, 1}, not
 // both 0.  On a torus with a width or a height below 3, one cell fills more
-// than one of these positions, and it counts once for each.  A live cell
-// with 2 or 3 live neighbours stays alive; a dead cell with 3 live
-// neighbours becomes alive; each other cell is dead in the next generation.
+// than one of these positions, and it counts once for each.
+//
+// A rule of the B/S family gives the next state from the count of live
+// neighbours: a dead cell becomes alive when the count is in the birth set,
+// and a live cell stays alive when the count is in the survival set.  Each
+// other cell is dead in the next generation.  Conway's game of life is
+// B3/S23.
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace life {
@@ -33,7 +38,19 @@ class Grid {
   std::vector<bool> cells_;  // row by row from the top
 };
 
-// The next generation of <grid>.
+// Bit n of each mask is set when n is in the set (n from 0 to 8).
+struct Rule {
+  std::uint16_t birth;
+  std::uint16_t survive;
+};
+
+inline constexpr Rule conway{1U << 3, (1U << 2) | (1U << 3)};  // B3/S23
+inline constexpr Rule seeds{1U << 2, 0};                       // B2/S
+
+// The next generation of <grid> under <rule>.
+Grid step(const Grid& grid, Rule rule);
+
+// The next generation of <grid> in Conway's game of life.
 Grid step(const Grid& grid);
 
 }  // namespace life

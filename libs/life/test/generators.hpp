@@ -7,6 +7,7 @@
 #include <rapidcheck.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <ostream>
 
 namespace life {
@@ -48,6 +49,13 @@ inline rc::Gen<Grid> grid() {
       [](const std::pair<std::size_t, std::size_t>& size) {
         return grid_of_size(size.first, size.second);
       });
+}
+
+// A rule of the B/S family: any set of counts for a birth and for survival.
+inline rc::Gen<Rule> rule() {
+  const auto mask = rc::gen::inRange<std::uint16_t>(0, 512);
+  return rc::gen::build<Rule>(rc::gen::set(&Rule::birth, mask),
+                              rc::gen::set(&Rule::survive, mask));
 }
 
 // <grid> moved <dx> cells to the right and <dy> cells down, on the torus.

@@ -1,6 +1,7 @@
 // The game of life for a display: the current grid and the next grid of a
-// WIDTH x HEIGHT torus, the seed at power-on, and one generation for each
-// frame.
+// WIDTH x HEIGHT torus, the seed, and one generation for each frame.  BIRTH
+// and SURVIVE give the rule, as for life_step; the default is Conway's
+// game, B3/S23.
 //
 // The display reads the cell at <cell_addr> (y * WIDTH + x) of the current
 // grid on <cell_alive>, one clock cycle later.  life_step reads the current
@@ -17,6 +18,8 @@
 module life_engine #(
     parameter integer WIDTH = 60,
     parameter integer HEIGHT = 80,
+    parameter [8:0] BIRTH = 9'b000001000,
+    parameter [8:0] SURVIVE = 9'b000001100,
     parameter integer ADDR_WIDTH = $clog2(WIDTH * HEIGHT)
 ) (
     input  wire                  clk,
@@ -59,8 +62,10 @@ module life_engine #(
   );
 
   life_step #(
-      .WIDTH (WIDTH),
-      .HEIGHT(HEIGHT)
+      .WIDTH  (WIDTH),
+      .HEIGHT (HEIGHT),
+      .BIRTH  (BIRTH),
+      .SURVIVE(SURVIVE)
   ) stepper (
       .clk         (clk),
       .start       (step_start),

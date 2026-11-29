@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -19,13 +20,18 @@ constexpr std::size_t height = 5;
 // The gateware gives up after this many clock cycles for one generation.
 constexpr std::size_t cycle_limit = 100'000;
 
-// The clock of a life_step_tb.
+// The two rules of the steppers in life_step_tb.v.
+const std::vector<std::pair<const char*, life::Rule>> rules{
+    {"conway", life::conway}, {"seeds", life::seeds}};
+
+// The clock of a life_step_tb, with the stepper of <rule>.
 class Bench {
  public:
-  Bench() : bench_{&context_} {
+  explicit Bench(life::Rule rule) : bench_{&context_} {
     bench_.clk = 0;
     bench_.load_we = 0;
     bench_.start = 0;
+    bench_.use_seeds = rule.birth == life::seeds.birth;
     bench_.eval();
   }
 
@@ -82,24 +88,30 @@ class Bench {
 }  // namespace
 
 TEST_CASE("the gateware computes the next generation as life::step") {
-  rc::prop("gateware(g) == step(g)", [] {
-    const life::Grid grid = *life::test::grid_of_size(width, height);
-    Bench bench;
-    bench.load(grid);
-    RC_ASSERT(bench.step() == std::optional{life::step(grid)});
-  });
+  for (const auto& [name, rule] : rules) {
+    INFO(name);
+    rc::prop("gateware(g) == step(g, rule)", [rule = rule] {
+      const life::Grid grid = *life::test::grid_of_size(width, height);
+      Bench bench{rule};
+      bench.load(grid);
+      RC_ASSERT(bench.step() == std::optional{life::step(grid, rule)});
+    });
+  }
 }
 
 TEST_CASE("the gateware computes generation after generation") {
-  rc::prop("gateware^n(g) == step^n(g)", [] {
-    life::Grid grid = *life::test::grid_of_size(width, height);
-    const auto generations = *rc::gen::inRange(1, 6);
-    Bench bench;
-    for (int generation = 0; generation < generations; ++generation) {
-      bench.load(grid);
-      const auto next = bench.step();
-      grid = life::step(grid);
-      RC_ASSERT(next == std::optional{grid});
-    }
-  });
+  for (const auto& [name, rule] : rules) {
+    INFO(name);
+    rc::prop("gateware^n(g) == step^n(g, rule)", [rule = rule] {
+      life::Grid grid = *life::test::grid_of_size(width, height);
+      const auto generations = *rc::gen::inRange(1, 6);
+      Bench bench{rule};
+      for (int generation = 0; generation < generations; ++generation) {
+        bench.load(grid);
+        const auto next = bench.step();
+        grid = life::step(grid, rule);
+        RC_ASSERT(next == std::optional{grid});
+      }
+    });
+  }
 }

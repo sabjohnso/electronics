@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -26,10 +27,11 @@ constexpr std::uint16_t any_seed = 0xace1;
 // engine gets <seed> after a few cycles, as from oscillator_seed.
 class Engine {
  public:
-  explicit Engine(std::uint16_t seed = any_seed) {
+  explicit Engine(std::uint16_t seed = any_seed, bool use_seeds = false) {
     bench_.clk = 0;
     bench_.frame_done = 0;
     bench_.seed_valid = 0;
+    bench_.use_seeds = use_seeds;
     bench_.eval();
     wait(10);
     bench_.seed = seed;
@@ -79,16 +81,20 @@ class Engine {
 }  // namespace
 
 TEST_CASE("with long frames, each frame shows the next generation") {
-  Engine engine;
-  engine.wait(long_frame);
-  life::Grid previous = engine.shown();
-  REQUIRE_FALSE(previous == life::Grid{width, height});
-  for (int frame = 0; frame < 10; ++frame) {
+  for (const auto& [use_seeds, rule] :
+       {std::pair{false, life::conway}, std::pair{true, life::seeds}}) {
+    INFO((use_seeds ? "seeds" : "conway"));
+    Engine engine{any_seed, use_seeds};
     engine.wait(long_frame);
-    engine.frame_done();
-    const life::Grid shown = engine.shown();
-    REQUIRE(shown == life::step(previous));
-    previous = shown;
+    life::Grid previous = engine.shown();
+    REQUIRE_FALSE(previous == life::Grid{width, height});
+    for (int frame = 0; frame < 10; ++frame) {
+      engine.wait(long_frame);
+      engine.frame_done();
+      const life::Grid shown = engine.shown();
+      REQUIRE(shown == life::step(previous, rule));
+      previous = shown;
+    }
   }
 }
 

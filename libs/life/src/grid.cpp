@@ -34,20 +34,24 @@ std::size_t live_neighbours(const Grid& grid, std::size_t x, std::size_t y) {
   return count;
 }
 
-bool next_state(bool alive, std::size_t neighbours) {
-  return neighbours == 3 || (alive && neighbours == 2);
+bool next_state(bool alive, std::size_t neighbours, Rule rule) {
+  const std::uint16_t set = alive ? rule.survive : rule.birth;
+  return ((set >> neighbours) & 1U) != 0;
 }
 
 }  // namespace
 
-Grid step(const Grid& grid) {
+Grid step(const Grid& grid, Rule rule) {
   Grid next{grid.width(), grid.height()};
   for (std::size_t y = 0; y < grid.height(); ++y) {
     for (std::size_t x = 0; x < grid.width(); ++x) {
-      next.set(x, y, next_state(grid.alive(x, y), live_neighbours(grid, x, y)));
+      next.set(x, y,
+               next_state(grid.alive(x, y), live_neighbours(grid, x, y), rule));
     }
   }
   return next;
 }
+
+Grid step(const Grid& grid) { return step(grid, conway); }
 
 }  // namespace life

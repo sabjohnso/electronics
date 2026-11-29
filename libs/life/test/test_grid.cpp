@@ -52,21 +52,63 @@ const life::Grid glider = grid_of({
 
 }  // namespace
 
-TEST_CASE("a shift of the torus commutes with step") {
-  rc::prop("step(shift(g)) == shift(step(g))", [] {
+TEST_CASE("a shift of the torus commutes with step, for each rule") {
+  rc::prop("step(shift(g), r) == shift(step(g, r))", [] {
     const life::Grid grid = *life::test::grid();
+    const life::Rule rule = *life::test::rule();
     const auto dx = *rc::gen::inRange<std::size_t>(0, grid.width());
     const auto dy = *rc::gen::inRange<std::size_t>(0, grid.height());
-    RC_ASSERT(life::step(life::test::shifted(grid, dx, dy)) ==
-              life::test::shifted(life::step(grid), dx, dy));
+    RC_ASSERT(life::step(life::test::shifted(grid, dx, dy), rule) ==
+              life::test::shifted(life::step(grid, rule), dx, dy));
   });
 }
 
-TEST_CASE("the transpose of a grid commutes with step") {
-  rc::prop("step(transpose(g)) == transpose(step(g))", [] {
+TEST_CASE("the transpose of a grid commutes with step, for each rule") {
+  rc::prop("step(transpose(g), r) == transpose(step(g, r))", [] {
     const life::Grid grid = *life::test::grid();
-    RC_ASSERT(life::step(transposed(grid)) == transposed(life::step(grid)));
+    const life::Rule rule = *life::test::rule();
+    RC_ASSERT(life::step(transposed(grid), rule) ==
+              transposed(life::step(grid, rule)));
   });
+}
+
+TEST_CASE("step without a rule is Conway's game") {
+  rc::prop("step(g) == step(g, conway)", [] {
+    const life::Grid grid = *life::test::grid();
+    RC_ASSERT(life::step(grid) == life::step(grid, life::conway));
+  });
+}
+
+TEST_CASE("in Seeds, no live cell survives") {
+  rc::prop("alive(g, c) => !alive(step(g, seeds), c)", [] {
+    const life::Grid grid = *life::test::grid();
+    const life::Grid next = life::step(grid, life::seeds);
+    for (std::size_t y = 0; y < grid.height(); ++y) {
+      for (std::size_t x = 0; x < grid.width(); ++x) {
+        RC_ASSERT(!(grid.alive(x, y) && next.alive(x, y)));
+      }
+    }
+  });
+}
+
+TEST_CASE("in Seeds, a pair of cells gives the two pairs beside it") {
+  const life::Grid pair = grid_of({
+      "......",
+      "......",
+      "..##..",
+      "......",
+      "......",
+      "......",
+  });
+  const life::Grid next = grid_of({
+      "......",
+      "..##..",
+      "......",
+      "..##..",
+      "......",
+      "......",
+  });
+  REQUIRE(life::step(pair, life::seeds) == next);
 }
 
 TEST_CASE("the empty grid stays empty") {
