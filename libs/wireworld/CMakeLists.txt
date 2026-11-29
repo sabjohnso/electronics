@@ -18,9 +18,9 @@ apply_compile_policy(wireworld)
 
 add_host_test(NAME wireworld_tests
   SOURCES test/test_grid.cpp test/test_text.cpp test/test_rom.cpp
-  LIBS wireworld)
+  LIBS wireworld torus_test_support)
 
 # The grid generator, for the tests of the Wireworld gateware.
 add_library(wireworld_test_support INTERFACE)
 target_include_directories(wireworld_test_support INTERFACE test)
-target_link_libraries(wireworld_test_support INTERFACE wireworld)
+target_link_libraries(wireworld_test_support INTERFACE wireworld torus_test_support)

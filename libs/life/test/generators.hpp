@@ -5,10 +5,12 @@
 #include <life/grid.hpp>
 
 #include <rapidcheck.h>
+#include <torus/test_generators.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <utility>
 
 namespace life {
 
@@ -28,27 +30,16 @@ namespace life::test {
 
 inline rc::Gen<Grid> grid_of_size(std::size_t width, std::size_t height) {
   return rc::gen::map(
-      rc::gen::container<std::vector<bool>>(width * height,
-                                            rc::gen::arbitrary<bool>()),
-      [width, height](const std::vector<bool>& cells) {
-        Grid grid{width, height};
-        for (std::size_t y = 0; y < height; ++y) {
-          for (std::size_t x = 0; x < width; ++x) {
-            grid.set(x, y, cells[y * width + x]);
-          }
-        }
-        return grid;
-      });
+      torus::test::grid_of_size(width, height, rc::gen::arbitrary<bool>()),
+      [](torus::Grid<bool> cells) { return Grid{std::move(cells)}; });
 }
 
 // A grid of 1 to 12 cells in each direction.
 inline rc::Gen<Grid> grid() {
-  return rc::gen::mapcat(
-      rc::gen::pair(rc::gen::inRange<std::size_t>(1, 13),
-                    rc::gen::inRange<std::size_t>(1, 13)),
-      [](const std::pair<std::size_t, std::size_t>& size) {
-        return grid_of_size(size.first, size.second);
-      });
+  return rc::gen::map(torus::test::grid(rc::gen::arbitrary<bool>()),
+                      [](torus::Grid<bool> cells) {
+                        return Grid{std::move(cells)};
+                      });
 }
 
 // A rule of the B/S family: any set of counts for a birth and for survival.

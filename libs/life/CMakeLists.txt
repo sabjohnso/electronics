@@ -17,9 +17,9 @@ apply_compile_policy(life)
 
 add_host_test(NAME life_tests
   SOURCES test/test_grid.cpp
-  LIBS life)
+  LIBS life torus_test_support)
 
 # The grid generator, for the tests of gateware/life_step.
 add_library(life_test_support INTERFACE)
 target_include_directories(life_test_support INTERFACE test)
-target_link_libraries(life_test_support INTERFACE life)
+target_link_libraries(life_test_support INTERFACE life torus_test_support)

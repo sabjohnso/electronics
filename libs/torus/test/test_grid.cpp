@@ -1,4 +1,5 @@
 #include <torus/grid.hpp>
+#include <torus/test_generators.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <rapidcheck/catch.h>
@@ -16,26 +17,7 @@ using Cell = std::uint8_t;
 using Grid = torus::Grid<Cell>;
 
 // A grid of 1 to 12 cells in each direction, with cells from 0 to 3.
-rc::Gen<Grid> grid() {
-  return rc::gen::mapcat(
-      rc::gen::pair(rc::gen::inRange<std::size_t>(1, 13),
-                    rc::gen::inRange<std::size_t>(1, 13)),
-      [](const std::pair<std::size_t, std::size_t>& size) {
-        const auto [width, height] = size;
-        return rc::gen::map(
-            rc::gen::container<std::vector<Cell>>(
-                width * height, rc::gen::inRange<Cell>(0, 4)),
-            [width, height](const std::vector<Cell>& cells) {
-              Grid result{width, height};
-              for (std::size_t y = 0; y < height; ++y) {
-                for (std::size_t x = 0; x < width; ++x) {
-                  result.set(x, y, cells[y * width + x]);
-                }
-              }
-              return result;
-            });
-      });
-}
+rc::Gen<Grid> grid() { return torus::test::grid(rc::gen::inRange<Cell>(0, 4)); }
 
 // A rule as a table: the next state of each state for each count.
 using Table = std::array<std::array<Cell, 9>, 4>;
@@ -46,6 +28,32 @@ rc::Gen<Table> table() {
 }
 
 }  // namespace
+
+TEST_CASE("the grid generator gives 1 to 12 cells in each direction") {
+  rc::prop("1 <= width, height <= 12, cells from the cell generator", [] {
+    const Grid grid = *::grid();
+    RC_ASSERT(grid.width() >= 1U);
+    RC_ASSERT(grid.width() <= 12U);
+    RC_ASSERT(grid.height() >= 1U);
+    RC_ASSERT(grid.height() <= 12U);
+    for (std::size_t y = 0; y < grid.height(); ++y) {
+      for (std::size_t x = 0; x < grid.width(); ++x) {
+        RC_ASSERT(grid.at(x, y) < 4);
+      }
+    }
+  });
+}
+
+TEST_CASE("grid_of_size gives a grid of that size") {
+  rc::prop("size(grid_of_size(w, h)) == (w, h)", [] {
+    const auto width = *rc::gen::inRange<std::size_t>(1, 20);
+    const auto height = *rc::gen::inRange<std::size_t>(1, 20);
+    const Grid grid = *torus::test::grid_of_size(
+        width, height, rc::gen::inRange<Cell>(0, 4));
+    RC_ASSERT(grid.width() == width);
+    RC_ASSERT(grid.height() == height);
+  });
+}
 
 TEST_CASE("a cell keeps the value that set gives it") {
   rc::prop("at(set(g, c, v), c) == v", [] {

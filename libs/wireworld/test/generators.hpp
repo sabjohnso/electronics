@@ -6,11 +6,11 @@
 #include <wireworld/text.hpp>
 
 #include <rapidcheck.h>
+#include <torus/test_generators.hpp>
 
 #include <cstddef>
 #include <ostream>
 #include <utility>
-#include <vector>
 
 namespace wireworld {
 
@@ -31,27 +31,12 @@ inline rc::Gen<Cell> cell() {
 // A grid of <width> x <height> cells, each from <cells>.
 inline rc::Gen<Grid> grid_of_size(std::size_t width, std::size_t height,
                                   rc::Gen<Cell> cells = cell()) {
-  return rc::gen::map(
-      rc::gen::container<std::vector<Cell>>(width * height, std::move(cells)),
-      [width, height](const std::vector<Cell>& values) {
-        Grid grid{width, height};
-        for (std::size_t y = 0; y < height; ++y) {
-          for (std::size_t x = 0; x < width; ++x) {
-            grid.set(x, y, values[y * width + x]);
-          }
-        }
-        return grid;
-      });
+  return torus::test::grid_of_size(width, height, std::move(cells));
 }
 
 // A grid of 1 to 12 cells in each direction, each from <cells>.
 inline rc::Gen<Grid> grid(rc::Gen<Cell> cells = cell()) {
-  return rc::gen::mapcat(
-      rc::gen::pair(rc::gen::inRange<std::size_t>(1, 13),
-                    rc::gen::inRange<std::size_t>(1, 13)),
-      [cells](const std::pair<std::size_t, std::size_t>& size) {
-        return grid_of_size(size.first, size.second, cells);
-      });
+  return torus::test::grid(std::move(cells));
 }
 
 // A grid with no electrons: only empty cells and conductors.
