@@ -13,9 +13,9 @@ bottom.
 
 ## The parts
 
-- `libs/life`: the reference in C++. Property tests check the laws of the
-  torus: a shift of the grid, and the transpose of a square grid, commute
-  with `step`.
+- `libs/life`: the reference in C++, for any rule of the B/S family.
+  Property tests check the laws of the torus for random rules: a shift of
+  the grid, and the transpose of a square grid, commute with `step`.
 - `gateware/life_step`: one generation from one grid memory into another,
   in about 27 clock cycles for each cell. A property test compares it with
   `libs/life` on a 7 × 5 torus.
@@ -28,6 +28,10 @@ bottom.
 - `gateware/life_engine`: the four grid memories, the seed, the stepper and
   the change of the grids at each frame. Each grid has two copies, because
   the display and the stepper read it at the same time.
+- `gateware/life_display`: all of the above, with `ili9341` and
+  `display_spi`, for any rule of the B/S family (`BIRTH`, `SURVIVE`). The
+  top module of this project gives it the rule B3/S23, and
+  `icesugar-tftlcd-seeds` gives it B2/S.
 - `gateware/life_view`: the colour of each pixel, from the cell under it.
   A test sends a frame through `ili9341` and `display_spi` to a model
   display, and compares each pixel with the grid.
