@@ -15,8 +15,10 @@ set_io -nowarn led_green_n 41
 # resistor (R27-R30) pulls the pin up: ON gives a low level.  The switches
 # connect to pins 3-6 of PMOD4, and the FPGA pins below to pins 10-7 of
 # PMOD4.  Jumper caps across PMOD4 (3-10, 4-9, 5-8, 6-7) connect them, as
-# the caps on J6 connect the RGB LED.  The board comes with no caps on PMOD4.
-# Not tested on the board yet: a test without the caps showed no input.
+# the caps on J6 connect the RGB LED.  The silkscreen labels these pairs
+# p18-s1, p19-s2, p20-s3 and p21-s4.  The board comes with no caps on PMOD4;
+# the two caps of J5 can go there while no design uses the serial port.
+# Tested on the board: icesugar-rgb-switch-step with a cap across p18-s1.
 set_io -nowarn sw1 18
 set_io -nowarn sw2 19
 set_io -nowarn sw3 20

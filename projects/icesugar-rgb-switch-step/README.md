@@ -29,8 +29,11 @@ one change after 10 ms, and the LED starts red.
 ## Build and flash
 
 The switches connect to the FPGA only through jumper caps (2.54 mm) on
-PMOD4. Switch 1 needs a cap across PMOD4 pins 3 and 10. The board comes
-with no caps on PMOD4. The design is not tested on the board yet.
+PMOD4. Switch 1 needs a cap across the pins with the labels p18 and s1
+(PMOD4 pins 10 and 3). The board comes with no caps on PMOD4. You can use
+a cap from J5, but J5 then does not connect the serial port to the FPGA.
+Put the cap back on J5 before you use a project with the serial port, for
+example `icesugar-rgb-serial`. Tested on the board with a cap from J5.
 
 Remove the tape from the DIP switch if it has tape. Run these commands
 from the repository root:
