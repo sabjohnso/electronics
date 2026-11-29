@@ -7,12 +7,13 @@ set(WIREWORLD_SRCS
   src/rom.cpp)
 
 if(ESP_PLATFORM)
-  idf_component_register(SRCS ${WIREWORLD_SRCS} INCLUDE_DIRS src)
+  idf_component_register(SRCS ${WIREWORLD_SRCS} INCLUDE_DIRS src REQUIRES torus)
   return()
 endif()
 
 add_library(wireworld ${WIREWORLD_SRCS})
 target_include_directories(wireworld PUBLIC src)
+target_link_libraries(wireworld PUBLIC torus)
 apply_compile_policy(wireworld)
 
 add_host_test(NAME wireworld_tests

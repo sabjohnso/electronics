@@ -27,16 +27,6 @@ brians_brain::Grid grid_of(std::initializer_list<std::string_view> rows) {
   return grid;
 }
 
-brians_brain::Grid transposed(const brians_brain::Grid& grid) {
-  brians_brain::Grid result{grid.height(), grid.width()};
-  for (std::size_t y = 0; y < grid.height(); ++y) {
-    for (std::size_t x = 0; x < grid.width(); ++x) {
-      result.set(y, x, grid.at(x, y));
-    }
-  }
-  return result;
-}
-
 }  // namespace
 
 TEST_CASE("a shift of the torus commutes with step") {
@@ -44,16 +34,16 @@ TEST_CASE("a shift of the torus commutes with step") {
     const brians_brain::Grid grid = *brians_brain::test::grid();
     const auto dx = *rc::gen::inRange<std::size_t>(0, grid.width());
     const auto dy = *rc::gen::inRange<std::size_t>(0, grid.height());
-    RC_ASSERT(brians_brain::step(brians_brain::test::shifted(grid, dx, dy)) ==
-              brians_brain::test::shifted(brians_brain::step(grid), dx, dy));
+    RC_ASSERT(brians_brain::step(torus::shifted(grid, dx, dy)) ==
+              torus::shifted(brians_brain::step(grid), dx, dy));
   });
 }
 
 TEST_CASE("the transpose of a grid commutes with step") {
   rc::prop("step(transpose(g)) == transpose(step(g))", [] {
     const brians_brain::Grid grid = *brians_brain::test::grid();
-    RC_ASSERT(brians_brain::step(transposed(grid)) ==
-              transposed(brians_brain::step(grid)));
+    RC_ASSERT(brians_brain::step(torus::transposed(grid)) ==
+              torus::transposed(brians_brain::step(grid)));
   });
 }
 
@@ -121,5 +111,5 @@ TEST_CASE("two on cells with two dying cells behind them move one cell") {
   });
   // One row up in each generation: 5 rows down on the torus of 6 rows.
   REQUIRE(brians_brain::step(glider) ==
-          brians_brain::test::shifted(glider, 0, 5));
+          torus::shifted(glider, 0, 5));
 }

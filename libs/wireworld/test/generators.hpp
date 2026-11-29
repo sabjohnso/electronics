@@ -1,7 +1,6 @@
 #pragma once
 
-// RapidCheck generators for Wireworld grids, and a helper for the laws of
-// the torus.
+// RapidCheck generators for Wireworld grids.
 
 #include <wireworld/grid.hpp>
 #include <wireworld/text.hpp>
@@ -58,18 +57,6 @@ inline rc::Gen<Grid> grid(rc::Gen<Cell> cells = cell()) {
 // A grid with no electrons: only empty cells and conductors.
 inline rc::Gen<Grid> grid_without_electrons() {
   return grid(rc::gen::element(Cell::empty, Cell::conductor));
-}
-
-// <grid> moved <dx> cells to the right and <dy> cells down, on the torus.
-inline Grid shifted(const Grid& grid, std::size_t dx, std::size_t dy) {
-  Grid result{grid.width(), grid.height()};
-  for (std::size_t y = 0; y < grid.height(); ++y) {
-    for (std::size_t x = 0; x < grid.width(); ++x) {
-      result.set((x + dx) % grid.width(), (y + dy) % grid.height(),
-                 grid.at(x, y));
-    }
-  }
-  return result;
 }
 
 }  // namespace wireworld::test

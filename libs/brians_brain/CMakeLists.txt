@@ -5,12 +5,13 @@ set(BRIANS_BRAIN_SRCS
   src/grid.cpp)
 
 if(ESP_PLATFORM)
-  idf_component_register(SRCS ${BRIANS_BRAIN_SRCS} INCLUDE_DIRS src)
+  idf_component_register(SRCS ${BRIANS_BRAIN_SRCS} INCLUDE_DIRS src REQUIRES torus)
   return()
 endif()
 
 add_library(brians_brain ${BRIANS_BRAIN_SRCS})
 target_include_directories(brians_brain PUBLIC src)
+target_link_libraries(brians_brain PUBLIC torus)
 apply_compile_policy(brians_brain)
 
 add_host_test(NAME brians_brain_tests

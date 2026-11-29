@@ -23,16 +23,6 @@ wireworld::Grid steps(wireworld::Grid grid, std::size_t count) {
   return grid;
 }
 
-wireworld::Grid transposed(const wireworld::Grid& grid) {
-  wireworld::Grid result{grid.height(), grid.width()};
-  for (std::size_t y = 0; y < grid.height(); ++y) {
-    for (std::size_t x = 0; x < grid.width(); ++x) {
-      result.set(y, x, grid.at(x, y));
-    }
-  }
-  return result;
-}
-
 bool has_electron(const wireworld::Grid& grid) {
   for (std::size_t y = 0; y < grid.height(); ++y) {
     for (std::size_t x = 0; x < grid.width(); ++x) {
@@ -82,16 +72,16 @@ TEST_CASE("a shift of the torus commutes with step") {
     const wireworld::Grid grid = *wireworld::test::grid();
     const auto dx = *rc::gen::inRange<std::size_t>(0, grid.width());
     const auto dy = *rc::gen::inRange<std::size_t>(0, grid.height());
-    RC_ASSERT(wireworld::step(wireworld::test::shifted(grid, dx, dy)) ==
-              wireworld::test::shifted(wireworld::step(grid), dx, dy));
+    RC_ASSERT(wireworld::step(torus::shifted(grid, dx, dy)) ==
+              torus::shifted(wireworld::step(grid), dx, dy));
   });
 }
 
 TEST_CASE("the transpose of a grid commutes with step") {
   rc::prop("step(transpose(g)) == transpose(step(g))", [] {
     const wireworld::Grid grid = *wireworld::test::grid();
-    RC_ASSERT(wireworld::step(transposed(grid)) ==
-              transposed(wireworld::step(grid)));
+    RC_ASSERT(wireworld::step(torus::transposed(grid)) ==
+              torus::transposed(wireworld::step(grid)));
   });
 }
 

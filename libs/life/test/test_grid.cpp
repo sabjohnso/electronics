@@ -32,13 +32,7 @@ life::Grid steps(life::Grid grid, std::size_t count) {
 }
 
 life::Grid transposed(const life::Grid& grid) {
-  life::Grid result{grid.height(), grid.width()};
-  for (std::size_t y = 0; y < grid.height(); ++y) {
-    for (std::size_t x = 0; x < grid.width(); ++x) {
-      result.set(y, x, grid.alive(x, y));
-    }
-  }
-  return result;
+  return life::Grid{torus::transposed(grid.cells())};
 }
 
 // <grid> with each live cell dead and each dead cell alive.

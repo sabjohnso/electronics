@@ -1,16 +1,18 @@
-# Conway's game of life on a torus: the reference for gateware/life_step.
+# Games of life of the B/S family on a torus (libs/torus): the reference for
+# gateware/life_step.
 # Builds as an ESP-IDF component for firmware and as a plain CMake library,
 # with its tests, on the host.
 set(LIFE_SRCS
   src/grid.cpp)
 
 if(ESP_PLATFORM)
-  idf_component_register(SRCS ${LIFE_SRCS} INCLUDE_DIRS src)
+  idf_component_register(SRCS ${LIFE_SRCS} INCLUDE_DIRS src REQUIRES torus)
   return()
 endif()
 
 add_library(life ${LIFE_SRCS})
 target_include_directories(life PUBLIC src)
+target_link_libraries(life PUBLIC torus)
 apply_compile_policy(life)
 
 add_host_test(NAME life_tests

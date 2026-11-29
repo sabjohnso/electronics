@@ -1,7 +1,6 @@
 #pragma once
 
-// RapidCheck generators for Brian's Brain grids, and a helper for the laws
-// of the torus.
+// RapidCheck generators for Brian's Brain grids.
 
 #include <brians_brain/grid.hpp>
 
@@ -58,18 +57,6 @@ inline rc::Gen<Grid> grid(rc::Gen<Cell> cells = cell()) {
       [cells](const std::pair<std::size_t, std::size_t>& size) {
         return grid_of_size(size.first, size.second, cells);
       });
-}
-
-// <grid> moved <dx> cells to the right and <dy> cells down, on the torus.
-inline Grid shifted(const Grid& grid, std::size_t dx, std::size_t dy) {
-  Grid result{grid.width(), grid.height()};
-  for (std::size_t y = 0; y < grid.height(); ++y) {
-    for (std::size_t x = 0; x < grid.width(); ++x) {
-      result.set((x + dx) % grid.width(), (y + dy) % grid.height(),
-                 grid.at(x, y));
-    }
-  }
-  return result;
 }
 
 }  // namespace brians_brain::test
