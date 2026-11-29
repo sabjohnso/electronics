@@ -1,8 +1,8 @@
 # Conway's game of life on the POM-TFTLCD
 
 The FPGA (field-programmable gate array) of an iCESugar v1.5 board runs
-Conway's game of life on a torus of 60 × 80 cells, and shows it on the
-POM-TFTLCD display. Each cell is a block of 4 × 4 pixels, white when it is
+Conway's game of life on a torus of 120 × 160 cells, and shows it on the
+POM-TFTLCD display. Each cell is a block of 2 × 2 pixels, white when it is
 alive and dark blue when it is dead. The display shows one generation in
 each frame, about 5 generations each second. A pseudo-random pattern starts
 the game at power-on. Push S2 to start again with a new pattern.
@@ -32,8 +32,9 @@ bottom.
   A test sends a frame through `ili9341` and `display_spi` to a model
   display, and compares each pixel with the grid.
 
-The design uses 645 of the 5280 logic cells and 8 of the 30 EBR (block
-RAM) blocks.
+The design uses 881 of the 5280 logic cells and 20 of the 30 EBR (block
+RAM) blocks. One generation takes about 43 ms (19 200 cells × 27 clock
+cycles), less than one frame.
 
 ## Connect, build and flash
 
@@ -48,5 +49,6 @@ cp build/projects/icesugar-tftlcd-life/icesugar-tftlcd-life/icesugar-tftlcd-life
 
 ## Things to try
 
-- Change `CELL` in `gateware/top.v` to 8 for a grid of 30 × 40 larger
-  cells.
+- Change `CELL` in `gateware/top.v` to 4 for a grid of 60 × 80 larger
+  cells. A `CELL` of 1 needs 4 times the memory, more than the EBR blocks
+  hold.

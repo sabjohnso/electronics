@@ -1,5 +1,5 @@
-// Conway's game of life on the POM-TFTLCD display: a torus of 60 x 80
-// cells, each a block of 4 x 4 pixels, white when alive and dark blue when
+// Conway's game of life on the POM-TFTLCD display: a torus of 120 x 160
+// cells, each a block of 2 x 2 pixels, white when alive and dark blue when
 // dead.  The display shows one generation in each frame, about 5 each
 // second.  A pseudo-random pattern starts the game at power-on and after
 // each push of S2.  Its seed is the count of 12 MHz clock cycles in 16
@@ -13,13 +13,14 @@ module top (
     output wire pmod2_9,   // SCK (J2 pin 4), 6 MHz
     output wire pmod2_3    // D/C (J2 pin 10), high for data
 );
-  localparam integer CELL = 4;
+  localparam integer CELL = 2;
   localparam integer COLUMNS = 240 / CELL;
   localparam integer ROWS = 320 / CELL;
+  localparam integer ADDR_WIDTH = $clog2(COLUMNS * ROWS);
 
   wire [8:0]  x;
   wire [8:0]  y;
-  wire [12:0] cell_addr;
+  wire [ADDR_WIDTH-1:0] cell_addr;
   wire        cell_alive;
   wire [15:0] colour;
   wire        frame_done;
