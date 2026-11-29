@@ -26,6 +26,6 @@ cp build/projects/icesugar-tftlcd-seeds/icesugar-tftlcd-seeds/icesugar-tftlcd-se
 
 ## Things to try
 
-- Other rules of the family in `gateware/top.v`, for example HighLife
-  (B36/S23: `BIRTH` 9'b001001000, `SURVIVE` 9'b000001100) or Day & Night
-  (B3678/S34678).
+- Other rules of the family in `gateware/top.v`, for example Day & Night
+  (B3678/S34678: `BIRTH` 9'b111001000, `SURVIVE` 9'b111011000).
+  `icesugar-tftlcd-highlife` shows HighLife (B36/S23).
