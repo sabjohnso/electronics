@@ -47,15 +47,16 @@ module top (
       .loaded      (loaded)
   );
 
-  // The machine and its two memories, one SPRAM block each.  The image
-  // memory takes the address of the loader while the machine is idle.
+  // The machine and its memories: one SPRAM block for the image, two for
+  // the heap.  The image memory takes the address of the loader while the
+  // machine is idle.
   wire        busy;
   wire        done;
   wire [2:0]  result;
   wire [15:0] value;
   wire [12:0] image_addr;
   wire [15:0] image_data;
-  wire [13:0] heap_addr;
+  wire [14:0] heap_addr;
   wire        heap_we;
   wire [15:0] heap_wdata;
   wire [15:0] heap_rdata;
@@ -73,21 +74,47 @@ module top (
       .DATAOUT   (image_data)
   );
 
-  SB_SPRAM256KA heap_memory (
-      .ADDRESS   (heap_addr),
+  // Cells 0 to 4095 are in heap_low, cells 4096 to 8191 in heap_high:
+  // address bit 14 selects the block.  The read data comes one clock cycle
+  // after the address, so the selection of the read data is one cycle late.
+  wire        heap_in_high = heap_addr[14];
+  reg         read_from_high = 1'b0;
+  wire [15:0] heap_low_data;
+  wire [15:0] heap_high_data;
+
+  always @(posedge clk) read_from_high <= heap_in_high;
+
+  assign heap_rdata = read_from_high ? heap_high_data : heap_low_data;
+
+  SB_SPRAM256KA heap_low (
+      .ADDRESS   (heap_addr[13:0]),
       .DATAIN    (heap_wdata),
       .MASKWREN  (4'b1111),
-      .WREN      (heap_we),
+      .WREN      (heap_we && !heap_in_high),
       .CHIPSELECT(1'b1),
       .CLOCK     (clk),
       .STANDBY   (1'b0),
       .SLEEP     (1'b0),
       .POWEROFF  (1'b1),
-      .DATAOUT   (heap_rdata)
+      .DATAOUT   (heap_low_data)
   );
 
-  // 4096 cells of 4 words fill one SPRAM block (16 384 words).
-  cek #(.HEAP_CELLS(4096)) machine (
+  SB_SPRAM256KA heap_high (
+      .ADDRESS   (heap_addr[13:0]),
+      .DATAIN    (heap_wdata),
+      .MASKWREN  (4'b1111),
+      .WREN      (heap_we && heap_in_high),
+      .CHIPSELECT(1'b1),
+      .CLOCK     (clk),
+      .STANDBY   (1'b0),
+      .SLEEP     (1'b0),
+      .POWEROFF  (1'b1),
+      .DATAOUT   (heap_high_data)
+  );
+
+  // 8192 cells of 4 words fill two SPRAM blocks.  The collector uses two
+  // halves of 4095 cells.
+  cek #(.HEAP_CELLS(8192)) machine (
       .clk       (clk),
       .start     (loaded),
       .fuel      (FUEL),
