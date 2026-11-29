@@ -50,6 +50,10 @@ inline constexpr Rule seeds{1U << 2, 0};                       // B2/S
 inline constexpr Rule day_and_night{
     (1U << 3) | (1U << 6) | (1U << 7) | (1U << 8),
     (1U << 3) | (1U << 4) | (1U << 6) | (1U << 7) | (1U << 8)};
+// B1357/S1357
+inline constexpr Rule replicator{
+    (1U << 1) | (1U << 3) | (1U << 5) | (1U << 7),
+    (1U << 1) | (1U << 3) | (1U << 5) | (1U << 7)};
 
 // The next generation of <grid> under <rule>.
 Grid step(const Grid& grid, Rule rule);

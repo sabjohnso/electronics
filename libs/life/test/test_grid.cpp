@@ -52,6 +52,18 @@ life::Grid complemented(const life::Grid& grid) {
   return result;
 }
 
+// The cells that are alive in exactly one of <a> and <b>, two grids of the
+// same size.
+life::Grid exclusive_or(const life::Grid& a, const life::Grid& b) {
+  life::Grid result{a.width(), a.height()};
+  for (std::size_t y = 0; y < a.height(); ++y) {
+    for (std::size_t x = 0; x < a.width(); ++x) {
+      result.set(x, y, a.alive(x, y) != b.alive(x, y));
+    }
+  }
+  return result;
+}
+
 const life::Grid glider = grid_of({
     ".#....",
     "..#...",
@@ -107,6 +119,17 @@ TEST_CASE("Day & Night treats live and dead cells the same way") {
     const life::Grid grid = *life::test::grid();
     RC_ASSERT(life::step(complemented(grid), life::day_and_night) ==
               complemented(life::step(grid, life::day_and_night)));
+  });
+}
+
+TEST_CASE("in Replicator, step distributes over the exclusive or of grids") {
+  rc::prop("step(a ^ b) == step(a) ^ step(b)", [] {
+    const life::Grid a = *life::test::grid();
+    const life::Grid b =
+        *life::test::grid_of_size(a.width(), a.height());
+    RC_ASSERT(life::step(exclusive_or(a, b), life::replicator) ==
+              exclusive_or(life::step(a, life::replicator),
+                           life::step(b, life::replicator)));
   });
 }
 
