@@ -15,5 +15,5 @@ target_include_directories(torus_test_support INTERFACE test)
 target_link_libraries(torus_test_support INTERFACE torus)
 
 add_host_test(NAME torus_tests
-  SOURCES test/test_grid.cpp
+  SOURCES test/test_grid.cpp test/test_cycle.cpp
   LIBS torus_test_support)
