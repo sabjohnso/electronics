@@ -72,6 +72,7 @@ module life_engine #(
   ) grids (
       .clk            (clk),
       .frame_done     (frame_done),
+      .run_free       (1'b0),
       .load_done      (seed_done),
       .load_we        (seed_we),
       .load_addr      (seed_addr),

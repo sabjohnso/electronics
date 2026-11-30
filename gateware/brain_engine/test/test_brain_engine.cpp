@@ -29,6 +29,7 @@ class Engine {
     bench_.clk = 0;
     bench_.frame_done = 0;
     bench_.seed_valid = 0;
+    bench_.run_free = 0;
     bench_.eval();
     wait(10);
     bench_.seed = seed;
@@ -42,6 +43,8 @@ class Engine {
       tick();
     }
   }
+
+  void run_free(bool on) { bench_.run_free = on; }
 
   void frame_done() {
     bench_.frame_done = 1;
@@ -126,4 +129,23 @@ TEST_CASE("with long frames, each frame shows the next Brian's Brain grid") {
     REQUIRE(shown == brians_brain::step(previous));
     previous = shown;
   }
+}
+
+TEST_CASE("with run_free, the grids change without frame_done") {
+  // 20 long frames: more than one generation, and no frame_done.
+  Engine engine;
+  engine.wait(long_frame);
+  const brians_brain::Grid first = engine.shown();
+  engine.run_free(true);
+  engine.wait(20 * long_frame);
+  engine.run_free(false);
+  engine.wait(long_frame);
+  const brians_brain::Grid shown = engine.shown();
+  brians_brain::Grid expected = brians_brain::step(first);
+  bool found = false;
+  for (int generation = 2; generation <= 40 && !found; ++generation) {
+    expected = brians_brain::step(expected);
+    found = shown == expected;
+  }
+  REQUIRE(found);
 }

@@ -51,8 +51,13 @@ module top (
       .seed      (seed),
       .seed_valid(seed_valid),
       .frame_done(frame_done),
+      .run_free  (1'b0),
       .cell_addr (cell_addr),
-      .cell_data (cell_data)
+      .cell_data (cell_data),
+      .generation_we  (),
+      .generation_addr(),
+      .generation_data(),
+      .generation_done()
   );
 
   brain_view #(

@@ -18,6 +18,10 @@
 // complete, the two grids change roles and the stepper computes the next
 // generation.  If it is not complete, the display shows the same grid
 // again.  Thus a frame never shows two generations.
+//
+// While <run_free> is high, the grids change roles as soon as the next grid
+// is complete, without <frame_done>: the generations follow as fast as the
+// stepper computes them, and a frame can show parts of two generations.
 module grid_engine #(
     parameter integer CELLS = 4800,
     parameter integer BITS = 1,
@@ -25,6 +29,7 @@ module grid_engine #(
 ) (
     input  wire                  clk,
     input  wire                  frame_done,
+    input  wire                  run_free,
     input  wire                  load_done,
     input  wire                  load_we,
     input  wire [ADDR_WIDTH-1:0] load_addr,
@@ -55,7 +60,7 @@ module grid_engine #(
       end
       STEPPING: if (step_done) state <= READY;
       default: begin  // READY
-        if (frame_done) begin
+        if (frame_done || run_free) begin
           current    <= !current;
           step_start <= 1'b1;
           state      <= STEPPING;

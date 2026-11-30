@@ -9,7 +9,13 @@
 // is off.  brain_step then computes the next grid.  At a <frame_done>
 // pulse, if the next grid is complete, the two grids change roles and
 // brain_step computes the next generation.  If it is not complete, the
-// display shows the same grid again.
+// display shows the same grid again.  While <run_free> is high, the
+// generations follow without <frame_done>, as in grid_engine.
+//
+// The generation port shows each cell that the seed or brain_step writes
+// (<generation_we>, <generation_addr>, <generation_data>), and a
+// <generation_done> pulse after the last cell of each generation, for
+// cycle_detector.  The first generation is the seed.
 module brain_engine #(
     parameter integer WIDTH = 60,
     parameter integer HEIGHT = 80,
@@ -19,8 +25,13 @@ module brain_engine #(
     input  wire [15:0]           seed,
     input  wire                  seed_valid,
     input  wire                  frame_done,
+    input  wire                  run_free,
     input  wire [ADDR_WIDTH-1:0] cell_addr,
-    output wire [1:0]            cell_data
+    output wire [1:0]            cell_data,
+    output wire                  generation_we,
+    output wire [ADDR_WIDTH-1:0] generation_addr,
+    output wire [1:0]            generation_data,
+    output wire                  generation_done
 );
   wire                  seed_done;
   wire                  seed_we;
@@ -68,6 +79,7 @@ module brain_engine #(
   ) grids (
       .clk            (clk),
       .frame_done     (frame_done),
+      .run_free       (run_free),
       .load_done      (seed_done),
       .load_we        (seed_we),
       .load_addr      (seed_addr),
@@ -82,4 +94,8 @@ module brain_engine #(
       .cell_addr      (cell_addr),
       .cell_data      (cell_data)
   );
+  assign generation_we   = seed_we || step_we;
+  assign generation_addr = seed_we ? seed_addr : step_write_addr;
+  assign generation_data = seed_we ? {1'b0, seed_alive} : step_write_data;
+  assign generation_done = seed_done || step_done;
 endmodule

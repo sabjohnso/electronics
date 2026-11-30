@@ -69,6 +69,7 @@ module wireworld_engine #(
   ) grids (
       .clk            (clk),
       .frame_done     (frame_done),
+      .run_free       (1'b0),
       .load_done      (load_done),
       .load_we        (load_we),
       .load_addr      (load_addr),
