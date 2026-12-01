@@ -3,8 +3,8 @@
 // dying.  The display shows one generation in each frame.
 //
 // A pseudo-random pattern of on cells starts the game at power-on.  Its
-// seed is the count of 12 MHz cycles in 16 periods of the internal 10 kHz
-// oscillator (SB_LFOSC), as in the life projects.  Push S2 to start again
+// seed mixes the counts of 12 MHz cycles in 64 periods of the internal
+// 10 kHz oscillator (SB_LFOSC), as in the life projects.  Push S2 to start again
 // with a new pattern.  Connect the display connector of the module (J2) to
 // PMOD2 of the iCESugar, as for icesugar-tftlcd.
 module top (
@@ -36,7 +36,7 @@ module top (
       .CLKLF  (slow_clock)
   );
 
-  oscillator_seed #(.PERIODS(16)) seeder (
+  oscillator_seed #(.PERIODS(64)) seeder (
       .clk  (clk),
       .slow (slow_clock),
       .seed (seed),

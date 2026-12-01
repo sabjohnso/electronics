@@ -5,9 +5,9 @@
 // generation in each frame.
 //
 // A pseudo-random pattern starts the game at power-on and after each
-// reset of the FPGA.  Its seed is the count of <clk> cycles in 16 periods
-// of the internal 10 kHz oscillator (SB_LFOSC), which changes from one
-// start to the next.  <cs_n>, <sck>, <mosi> and <dc> go to the display.
+// reset of the FPGA.  Its seed mixes the counts of <clk> cycles in 64
+// periods of the internal 10 kHz oscillator (SB_LFOSC), which change from
+// one start to the next.  <cs_n>, <sck>, <mosi> and <dc> go to the display.
 //
 // This module has no host test: SB_LFOSC has no simulation model, and the
 // modules that it connects have their tests.
@@ -43,7 +43,7 @@ module life_display #(
       .CLKLF  (slow_clock)
   );
 
-  oscillator_seed #(.PERIODS(16)) seeder (
+  oscillator_seed #(.PERIODS(64)) seeder (
       .clk  (clk),
       .slow (slow_clock),
       .seed (seed),

@@ -21,9 +21,10 @@ bottom.
   scan, and `life_step` gives the rule. A property test compares it with
   `libs/life` on a 7 × 5 torus.
 - `gateware/oscillator_seed`: the seed of each game. S2 resets the whole
-  FPGA, so no register keeps a value from one game to the next. The seed is
-  the count of 12 MHz clock cycles in 16 periods of the internal 10 kHz
-  oscillator (`SB_LFOSC`), which runs independently of the 12 MHz clock.
+  FPGA, so no register keeps a value from one game to the next. The seed
+  mixes the counts of 12 MHz clock cycles in each of 64 periods of the
+  internal 10 kHz oscillator (`SB_LFOSC`), which runs independently of the
+  12 MHz clock.
 - `gateware/life_seed`: the pseudo-random start pattern, from a 16-bit
   linear-feedback shift register (LFSR) that starts at the seed.
 - `gateware/life_engine`: the four grid memories, the seed, the stepper and

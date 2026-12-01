@@ -38,7 +38,7 @@ module top (
       .CLKLF  (slow_clock)
   );
 
-  oscillator_seed #(.PERIODS(16)) seeder (
+  oscillator_seed #(.PERIODS(64)) seeder (
       .clk  (clk),
       .slow (slow_clock),
       .seed (seed),
