@@ -23,10 +23,14 @@ struct Offer {
   std::uint8_t wait_cycles;
 };
 
+// The clock cycles after the start with a high chip select.
+constexpr unsigned select_delay = 16;
+
 // What the display sees during a run.
 struct Run {
   std::vector<Word> received;
-  bool chip_select_high;
+  bool chip_select_low_at_start;  // in one of the first select_delay cycles
+  bool chip_select_high_later;    // in some cycle after them
 };
 
 Run transmit(const std::vector<Offer>& offers);
@@ -69,10 +73,17 @@ TEST_CASE("the display gets each byte with its D/C level") {
            });
 }
 
-TEST_CASE("chip select stays low, so the display is always selected") {
-  rc::prop("cs_n is low in every clock cycle",
+TEST_CASE("chip select is high in the first cycles after the start") {
+  rc::prop("cs_n is high in each of the first select_delay cycles",
            [](const std::vector<Offer>& offers) {
-             RC_ASSERT(!transmit(offers).chip_select_high);
+             RC_ASSERT(!transmit(offers).chip_select_low_at_start);
+           });
+}
+
+TEST_CASE("chip select stays low after the first cycles") {
+  rc::prop("cs_n is low in each cycle after the first select_delay cycles",
+           [](const std::vector<Offer>& offers) {
+             RC_ASSERT(!transmit(offers).chip_select_high_later);
            });
 }
 
@@ -80,7 +91,7 @@ namespace {
 
 // The clock of the bus, and a model display in SPI mode 0: it reads MOSI
 // and D/C at each rising edge of SCK, most significant bit first, while
-// cs_n is low.
+// cs_n is low.  As the ILI9341, it starts a new byte when cs_n is high.
 class Display {
  public:
   Display() : bus_{&context_} {
@@ -108,17 +119,21 @@ class Display {
     }
   }
 
-  // Runs the clock until the bus is idle again.
+  // Runs the clock until the bus is idle again, and at least until the end
+  // of the first select_delay cycles.
   void drain() {
-    while (!bus_.ready) {
+    while (!bus_.ready || cycles_ < select_delay) {
       tick();
     }
   }
 
-  Run result() const { return {received_, chip_select_high_}; }
+  Run result() const {
+    return {received_, chip_select_low_at_start_, chip_select_high_later_};
+  }
 
  private:
   void tick() {
+    ++cycles_;
     bus_.clk = 1;
     bus_.eval();
     sample();
@@ -128,7 +143,15 @@ class Display {
   }
 
   void check_chip_select() {
-    chip_select_high_ = chip_select_high_ || bus_.cs_n != 0;
+    const bool high = bus_.cs_n != 0;
+    if (cycles_ < select_delay) {
+      chip_select_low_at_start_ = chip_select_low_at_start_ || !high;
+    } else {
+      chip_select_high_later_ = chip_select_high_later_ || high;
+    }
+    if (high) {
+      bits_ = 0;
+    }
   }
 
   void sample() {
@@ -146,7 +169,9 @@ class Display {
   VerilatedContext context_;
   Vdisplay_spi bus_;
   bool previous_sck_ = false;
-  bool chip_select_high_ = false;
+  unsigned cycles_ = 0;  // clock cycles since the start
+  bool chip_select_low_at_start_ = false;
+  bool chip_select_high_later_ = false;
   std::uint8_t shift_ = 0;
   unsigned bits_ = 0;
   std::vector<Word> received_;
@@ -163,3 +188,9 @@ Run transmit(const std::vector<Offer>& offers) {
 }
 
 }  // namespace
+
+TEST_CASE("the bus becomes ready without an offer") {
+  Display display;
+  display.drain();
+  REQUIRE(display.result().received.empty());
+}
