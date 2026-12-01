@@ -35,7 +35,7 @@ consecutive generations.
 - `gateware/oscillator_seed` and `gateware/ili9341_display`, as in the life
   projects.
 
-The design uses 619 of the 5280 logic cells and 12 of the 30 EBR (block
+The design uses 999 of the 5280 logic cells and 12 of the 30 EBR (block
 RAM) blocks.
 
 ## Connect, build and flash

@@ -57,7 +57,7 @@ From generation 42, the circuit repeats each 36 generations.
 - `gateware/ili9341_display`: `ili9341` and `display_spi`, as for the
   game of life.
 
-The design uses 545 of the 5280 logic cells and 15 of the 30 EBR (block
+The design uses 897 of the 5280 logic cells and 15 of the 30 EBR (block
 RAM) blocks.
 
 ## Connect, build and flash

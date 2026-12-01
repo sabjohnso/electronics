@@ -7,8 +7,8 @@
 // meaning as there: a <start> pulse computes the next grid, the memory of
 // the current grid gives the cell at <read_addr> one clock cycle later on
 // <read_data>, the module writes each cell of the next grid with
-// <write_enable>, and <done> follows the last write.  27 cycles and a write
-// for each cell.
+// <write_enable>, and <done> follows the last write.  About 2 clock
+// cycles for each cell.
 module life_step #(
     parameter integer WIDTH = 60,
     parameter integer HEIGHT = 80,

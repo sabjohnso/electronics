@@ -48,12 +48,16 @@ class Bench {
     bench_.start = 0;
     for (std::size_t cycle = 0; cycle < cycle_limit; ++cycle) {
       if (bench_.done) {
+        cycles_ = cycle + 1;
         return next();
       }
       tick();
     }
     return std::nullopt;
   }
+
+  // The clock cycles of the last generation, from start to done.
+  std::size_t cycles() const { return cycles_; }
 
  private:
   brians_brain::Grid next() {
@@ -77,6 +81,7 @@ class Bench {
 
   VerilatedContext context_;
   Vbrain_step_tb bench_{&context_};
+  std::size_t cycles_ = 0;
 };
 
 }  // namespace
@@ -103,4 +108,12 @@ TEST_CASE("the gateware computes generation after generation") {
       RC_ASSERT(next == std::optional{grid});
     }
   });
+}
+
+TEST_CASE("a generation takes fewer than 5 clock cycles for each cell") {
+  Bench bench;
+  bench.load(brians_brain::Grid{width, height});
+  REQUIRE(bench.step().has_value());
+  INFO("cycles: " << bench.cycles());
+  REQUIRE(bench.cycles() < 5 * width * height);
 }

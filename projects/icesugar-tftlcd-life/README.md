@@ -17,7 +17,7 @@ bottom.
   Property tests check the laws of the torus for random rules: a shift of
   the grid, and the transpose of a square grid, commute with `step`.
 - `gateware/life_step`: one generation from one grid memory into another,
-  in about 27 clock cycles for each cell. `gateware/moore_step` does the
+  in about 2 clock cycles for each cell. `gateware/moore_step` does the
   scan, and `life_step` gives the rule. A property test compares it with
   `libs/life` on a 7 × 5 torus.
 - `gateware/oscillator_seed`: the seed of each game. S2 resets the whole
@@ -42,9 +42,9 @@ bottom.
   A test sends a frame through `ili9341_display` to a model
   display, and compares each pixel with the grid.
 
-The design uses 881 of the 5280 logic cells and 20 of the 30 EBR (block
-RAM) blocks. One generation takes about 43 ms (19 200 cells × 27 clock
-cycles), less than one frame.
+The design uses 1260 of the 5280 logic cells and 20 of the 30 EBR (block
+RAM) blocks. One generation takes about 3.3 ms (about 39 000 clock cycles
+for 19 200 cells, by calculation), much less than one frame.
 
 ## Connect, build and flash
 

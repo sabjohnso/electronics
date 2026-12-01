@@ -20,8 +20,9 @@ is the period.
 A prototype ran Brian's Brain on a torus of 60 × 80 cells from 44 random
 start patterns. Each run reached a periodic state: periods of 1 (all cells
 off), 60, 80, 240 and 960 generations, found after at most 4335
-generations. One generation takes 27 clock cycles for each cell, about
-11 ms at 12 MHz, so a search of 4335 generations takes about 47 s.
+generations. `moore_step` computes one generation of 60 × 80 cells in
+about 10 000 clock cycles, 0.84 ms at 12 MHz (a calculation from its
+row buffers), so a search of 4335 generations takes about 3.6 s.
 
 ## The parts
 
@@ -32,7 +33,7 @@ generations. One generation takes 27 clock cycles for each cell, about
 - `gateware/brain_cycle_engine`: the two above; `run_free` is high until
   `periodic`.
 
-The design uses 831 of the 5280 logic cells and 15 of the 30 EBR (block
+The design uses 1217 of the 5280 logic cells and 15 of the 30 EBR (block
 RAM) blocks.
 
 ## Connect, build and flash
