@@ -26,6 +26,23 @@ struct Command {
   std::uint32_t price;
 };
 
+// A probe before a command, as itch_parser gives it at byte 18: with the
+// reference of the command, or with another reference (a message that
+// gave no command), <delay> clock cycles before the command.
+struct Probe {
+  bool send;
+  bool same;
+  std::uint64_t other;
+  std::uint8_t delay;
+};
+
+rc::Gen<Probe> probe() {
+  return rc::gen::build<Probe>(
+      rc::gen::set(&Probe::send), rc::gen::set(&Probe::same),
+      rc::gen::set(&Probe::other, rc::gen::inRange<std::uint64_t>(0, 20)),
+      rc::gen::set(&Probe::delay, rc::gen::inRange<std::uint8_t>(0, 12)));
+}
+
 // The command that itch_parser gives for <message> (its test checks this).
 std::optional<Command> command_of(const itch::Message& message) {
   return std::visit(
@@ -57,15 +74,26 @@ class Engine {
   Engine() {
     bench_.clk = 0;
     bench_.command_valid = 0;
+    bench_.probe_valid = 0;
     bench_.event_ready = 1;
     bench_.eval();
   }
 
-  // The outputs of one command.
-  std::vector<book::Output> run(const Command& command) {
+  // The outputs of one command, after <early> if it is sent.
+  std::vector<book::Output> run(const Command& command,
+                                const Probe& early = {}) {
     events_.clear();
     while (!bench_.command_ready) {
       tick();
+    }
+    if (early.send) {
+      bench_.probe_valid = 1;
+      bench_.order_reference = early.same ? command.reference : early.other;
+      tick();
+      bench_.probe_valid = 0;
+      for (unsigned cycle = 0; cycle < early.delay; ++cycle) {
+        tick();
+      }
     }
     bench_.command_valid = 1;
     bench_.command_op = command.op;
@@ -114,8 +142,9 @@ TEST_CASE("the engine gives the outputs of book::Book for each message") {
     for (const itch::Message& message : messages) {
       const std::vector<book::Output> expected = book.apply(message);
       const std::optional<Command> command = command_of(message);
+      const Probe early = *probe();
       const std::vector<book::Output> outputs =
-          command ? engine.run(*command) : std::vector<book::Output>{};
+          command ? engine.run(*command, early) : std::vector<book::Output>{};
       RC_ASSERT(outputs == expected);
     }
   });

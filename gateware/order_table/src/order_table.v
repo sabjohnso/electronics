@@ -11,7 +11,12 @@
 // The memory gives the word at <address> one clock cycle later on
 // <read_data>.  The home slot of a key is the exclusive or of its SLOT_BITS
 // chunks.  A probe starts at the home slot and goes to the next slot until
-// it finds the key or an empty slot.
+// it finds the key or an empty slot.  The probe reads one word in each
+// clock cycle; an empty slot ends it at its first word, and a different
+// upper half of the key sends it to the next slot at the second.  When a
+// FIND ends at an empty slot, the module keeps that slot: an INSERT of the
+// same key, with no INSERT, UPDATE or REMOVE between, writes there without
+// a probe.
 //
 // A <start> pulse runs the operation <op> on <key>; <done> is high for one
 // clock cycle at the end:
@@ -65,8 +70,12 @@ module order_table #(
   reg [1:0]           word = 2'd0;        // WRITE_ENTRY: the next word
   reg [SLOT_BITS-1:0] target = 0;         // WRITE_ENTRY: the slot
 
+  // The empty slot where the last FIND ended, for an INSERT of its key.
+  reg                 free_valid = 1'b0;
+  reg [63:0]          free_key = 64'd0;
+  reg [SLOT_BITS-1:0] free_slot = 0;
+
   wire [63:0] slot_key = {key_high, key_low};
-  wire        occupied = meta[31];
 
   always @(posedge clk) begin
     done         <= 1'b0;
@@ -80,6 +89,11 @@ module order_table #(
           shifting  <= 1'b0;
           address   <= word_address(home(key), META);
           state     <= READ_META;
+          if (op != FIND) free_valid <= 1'b0;
+          if (op == INSERT && free_valid && key == free_key) begin
+            found <= 1'b0;
+            new_entry(free_slot, key);
+          end
         end
       end
       // The read pipeline: each state gives the next address and takes the
@@ -92,11 +106,16 @@ module order_table #(
         meta    <= read_data;
         address <= word_address(slot, KEY_LOW);
         state   <= READ_LOW;
+        if (!read_data[31]) begin  // an empty slot
+          if (shifting) state <= FINISH;
+          else empty_slot();
+        end
       end
       READ_LOW: begin
         key_high <= read_data;
         address  <= word_address(slot, SHARES);
         state    <= READ_SHARES;
+        if (!shifting && read_data != wanted[63:32]) next_slot();
       end
       READ_SHARES: begin
         key_low <= read_data;
@@ -134,20 +153,7 @@ module order_table #(
   // on <read_data>.
   task probe;
     begin
-      if (!occupied) begin
-        found <= 1'b0;
-        if (operation == INSERT) begin
-          target       <= slot;
-          meta         <= {1'b1, sell_in, 17'd0, index_in};
-          key_high     <= wanted[63:32];
-          key_low      <= wanted[31:0];
-          entry_shares <= shares_in;
-          word         <= META;
-          state        <= WRITE_ENTRY;
-        end else begin
-          state <= FINISH;
-        end
-      end else if (slot_key == wanted) begin
+      if (slot_key == wanted) begin
         found  <= 1'b1;
         sell   <= meta[30];
         index  <= meta[12:0];
@@ -168,17 +174,46 @@ module order_table #(
     end
   endtask
 
-  // REMOVE after the key left: the entry at <slot> moves to <hole> if its
-  // home slot is not between <hole> and <slot>.
+  // The probe for <wanted> reached the empty slot <slot>.
+  task empty_slot;
+    begin
+      found <= 1'b0;
+      if (operation == INSERT) begin
+        new_entry(slot, wanted);
+      end else begin
+        if (operation == FIND) begin
+          free_valid <= 1'b1;
+          free_key   <= wanted;
+          free_slot  <= slot;
+        end
+        state <= FINISH;
+      end
+    end
+  endtask
+
+  // An INSERT of <new_key> writes its entry to the empty slot <at>.
+  task new_entry(input [SLOT_BITS-1:0] at, input [63:0] new_key);
+    begin
+      target       <= at;
+      meta         <= {1'b1, sell_in, 17'd0, index_in};
+      key_high     <= new_key[63:32];
+      key_low      <= new_key[31:0];
+      entry_shares <= shares_in;
+      word         <= META;
+      state        <= WRITE_ENTRY;
+    end
+  endtask
+
+  // REMOVE after the key left: the entry at <slot> (not empty, see
+  // READ_HIGH) moves to <hole> if its home slot is not between <hole> and
+  // <slot>.
   task shift;
     reg [SLOT_BITS-1:0] from_home;
     reg [SLOT_BITS-1:0] from_hole;
     begin
       from_home = slot - home(slot_key);
       from_hole = slot - hole;
-      if (!occupied) begin
-        state <= FINISH;
-      end else if (from_home >= from_hole) begin
+      if (from_home >= from_hole) begin
         target       <= hole;
         entry_shares <= read_data;
         word         <= META;

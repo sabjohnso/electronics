@@ -4,6 +4,7 @@
 // SPRAM block does, and starts with a pattern that is not zero.  test_book_engine.cpp uses the same sizes.
 module book_engine_tb (
     input  wire        clk,
+    input  wire        probe_valid,
     input  wire        command_valid,
     input  wire [2:0]  command_op,
     input  wire [63:0] order_reference,
@@ -56,6 +57,7 @@ module book_engine_tb (
       .CAPACITY   (12)
   ) dut (
       .clk            (clk),
+      .probe_valid    (probe_valid),
       .command_valid  (command_valid),
       .command_op     (command_op),
       .order_reference(order_reference),

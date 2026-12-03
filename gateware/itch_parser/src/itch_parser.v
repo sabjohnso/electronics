@@ -14,6 +14,12 @@
 //   4   System Event (S),     none
 //       start of messages
 //
+// <probe_valid> is high for one clock cycle after byte 18 of an order
+// message (all but S) with the stock locate LOCATE: <order_reference> then
+// holds the reference of the message (the original order of a replace),
+// before its command.  The engine can start its probe then; the message
+// can still turn out wrong and give no command.
+//
 // The other fields hold old values.  A System Event is for all the stock
 // locates; its other codes give no command.  A message of another type,
 // another length or another stock locate, and an Add Order with a side that
@@ -26,6 +32,7 @@ module itch_parser #(
     input  wire [7:0]  in_byte,
     input  wire        in_first,
     input  wire        in_last,
+    output reg         probe_valid = 1'b0,
     output reg         command_valid = 1'b0,
     output reg  [2:0]  command_op = 3'd0,
     output reg  [63:0] order_reference = 64'd0,
@@ -49,10 +56,14 @@ module itch_parser #(
 
   wire is_add = kind == "A" || kind == "F";
   wire is_reduce = kind == "E" || kind == "C" || kind == "X";
+  wire is_order = is_add || is_reduce || kind == "D" || kind == "U";
 
   always @(posedge clk) begin
     command_valid <= 1'b0;
+    probe_valid   <= 1'b0;
     complete      <= 1'b0;
+    if (in_valid && index == 6'd18 && is_order && locate == LOCATE)
+      probe_valid <= 1'b1;
     if (in_valid) begin
       take(index, in_first ? in_byte : kind);
       if (in_first) kind <= in_byte;

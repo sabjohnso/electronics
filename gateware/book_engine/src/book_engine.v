@@ -4,6 +4,11 @@
 // levels.  Their memories are outside (<table_*>, <ladder_*>); each gives a
 // word one clock cycle after its address.
 //
+// A <probe_valid> pulse from itch_parser, while the engine waits for a
+// command, starts the probe of the order table for <order_reference> before
+// the end of its message.  When the command comes with the same reference,
+// the engine uses that probe; otherwise it probes again.
+//
 // The engine takes a command when <command_ready> is high.  For each
 // command, it gives the errors and then the new top of the book, if the
 // top changed, one output at a time: <event_valid> stays high until a clock
@@ -20,15 +25,18 @@
 //
 // The ladder index of a price is (price / TICK) - base.  The first price
 // that the engine accepts sets the base: 2^(LADDER_BITS - 1) ticks below
-// that price, or 0.  A sequential divider takes 32 clock cycles for
-// price / TICK.
+// that price, or 0.  tick_divider starts price / TICK when the engine takes
+// a command, so the division runs during the probe of the order table; it
+// takes 32 / DIVIDER_STEPS clock cycles.
 module book_engine #(
     parameter integer SLOT_BITS = 12,
     parameter integer LADDER_BITS = 13,
     parameter integer CAPACITY = 3072,
-    parameter integer TICK = 100
+    parameter integer TICK = 100,
+    parameter integer DIVIDER_STEPS = 4
 ) (
     input  wire                   clk,
+    input  wire                   probe_valid,
     input  wire                   command_valid,
     input  wire [2:0]             command_op,
     input  wire [63:0]            order_reference,
@@ -72,11 +80,9 @@ module book_engine #(
   localparam integer CLEAR_BITS = TABLE_BITS > LEVEL_BITS ? TABLE_BITS : LEVEL_BITS;
   localparam [CLEAR_BITS-1:0] LAST_WORD = {CLEAR_BITS{1'b1}};
 
-  localparam [3:0] IDLE = 4'd0, TABLE_WAIT = 4'd1, AFTER_FIND = 4'd2,
-                   CHECK_FULL = 4'd3, DIVIDE = 4'd4, CHECK_RANGE = 4'd5,
-                   AFTER_INSERT = 4'd6, AFTER_REMOVE = 4'd7,
-                   AFTER_UPDATE = 4'd8, LADDER_WAIT = 4'd9, ERROR = 4'd10,
-                   FINISH = 4'd11, TOP = 4'd12, CLEAR = 4'd13;
+  localparam [3:0] IDLE = 4'd0, FIND_WAIT = 4'd1, DIVIDE = 4'd2,
+                   WORK_WAIT = 4'd3, ERROR = 4'd4, FINISH = 4'd5, TOP = 4'd6,
+                   CLEAR = 4'd7, PROBING = 4'd8, RESULT = 4'd9, DRAIN = 4'd10;
 
   reg [3:0]  state = CLEAR;
   reg [CLEAR_BITS-1:0] clear_address = 0;
@@ -97,22 +103,26 @@ module book_engine #(
   assign ladder_address = clearing ? clear_address[LEVEL_BITS-1:0] : levels_address;
   assign ladder_write   = clearing || levels_write;
   assign ladder_data    = clearing ? 32'd0 : levels_data;
-  reg [3:0]  after_table = IDLE;   // the state after the table operation
+  reg [63:0] probe_key = 64'd0;    // the reference of the last probe
+  reg        probed = 1'b0;        // its result waits for a command
+  reg        drain_reset = 1'b0;   // DRAIN: a RESET waits for the probe
+  reg        table_busy = 1'b0;    // WORK_WAIT: before the done of each
+  reg        ladder_busy = 1'b0;
   reg [2:0]  operation = ADD;      // the command
   reg        adding = 1'b0;        // the add of ADD, or of REPLACE
   reg [63:0] key = 64'd0;          // the order of the current step
   reg [63:0] added_reference = 64'd0;
   reg        added_sell = 1'b0;
   reg [31:0] amount = 32'd0;       // the shares of the command
-  reg [31:0] added_price = 32'd0;
 
   reg [31:0] count = 32'd0;        // the live orders
   reg        base_valid = 1'b0;
   reg [31:0] base = 32'd0;         // the ticks of ladder index 0
 
-  reg [31:0] quotient = 32'd0;
-  reg [7:0]  remainder = 8'd0;
-  reg [5:0]  bit_count = 6'd0;
+  // tick_divider: price / TICK of the current command.
+  wire        divider_ready;
+  wire [31:0] quotient;
+  wire        price_exact;
 
   // The top before the command.
   reg                   before_bid_valid = 1'b0;
@@ -143,6 +153,7 @@ module book_engine #(
   reg [LADDER_BITS-1:0] ladder_index = 0;
   reg [31:0]            ladder_shares = 32'd0;
   wire                  ladder_done;
+  wire                  ladder_idle;
   wire                  bid_valid;
   wire [LADDER_BITS-1:0] bid_index;
   wire [31:0]           bid_level;
@@ -154,15 +165,42 @@ module book_engine #(
   wire [31:0] new_base = quotient > HALF_VALUE ? quotient - HALF_VALUE : 32'd0;
   wire [31:0] base_now = base_valid ? base : new_base;
   wire [31:0] offset = quotient - base_now;
-  wire        on_ladder = remainder == 8'd0 && quotient >= base_now &&
+  wire        on_ladder = price_exact && quotient >= base_now &&
                           offset < LADDER_VALUE;
+
+  // The range check one clock cycle after the divider, in registers: a
+  // shorter logic path.  <range_ready> is high when they hold the result of
+  // the current division.
+  reg         range_ready = 1'b0;
+  reg  [31:0] base_now_held = 32'd0;
+  reg  [31:0] offset_held = 32'd0;
+  reg         on_ladder_held = 1'b0;
+
+  always @(posedge clk) begin
+    range_ready    <= divider_ready && !(command_ready && command_valid);
+    base_now_held  <= base_now;
+    offset_held    <= offset;
+    on_ladder_held <= on_ladder;
+  end
 
   wire top_changed =
       bid_valid != before_bid_valid || ask_valid != before_ask_valid ||
       (bid_valid && (bid_index != before_bid_index || bid_level != before_bid_size)) ||
       (ask_valid && (ask_index != before_ask_index || ask_level != before_ask_size));
 
-  assign command_ready = state == IDLE;
+  assign command_ready = state == IDLE || state == PROBING;
+
+  wire probe_running = state == PROBING && !table_done;
+  wire probe_ready = (state == IDLE && probed) || (state == PROBING && table_done);
+
+  tick_divider #(.DIVISOR(TICK), .STEPS(DIVIDER_STEPS)) divider (
+      .clk     (clk),
+      .start   (command_ready && command_valid),
+      .dividend(price),
+      .ready   (divider_ready),
+      .quotient(quotient),
+      .exact   (price_exact)
+  );
 
   order_table #(.SLOT_BITS(SLOT_BITS)) orders (
       .clk         (clk),
@@ -192,6 +230,7 @@ module book_engine #(
       .level_index (ladder_index),
       .shares      (ladder_shares),
       .done        (ladder_done),
+      .idle        (ladder_idle),
       .bid_valid   (bid_valid),
       .bid_index   (bid_index),
       .bid_size    (bid_level),
@@ -211,54 +250,35 @@ module book_engine #(
     if (event_valid && event_ready) event_valid <= 1'b0;
     case (state)
       CLEAR: begin
-        clear_address <= clear_address + 1'b1;
-        if (clear_address == LAST_WORD) state <= FINISH;
+        if (clear_address != LAST_WORD) clear_address <= clear_address + 1'b1;
+        else if (ladder_idle) state <= FINISH;
       end
-      IDLE: if (command_valid) take_command();
-      TABLE_WAIT: if (table_done) state <= after_table;
-      AFTER_FIND: after_find();
-      CHECK_FULL: begin
-        if (count >= CAPACITY_VALUE) report(BOOK_FULL, added_reference);
-        else start_divide();
+      IDLE: begin
+        if (command_valid) take_command();
+        else if (probe_valid) start_probe();
       end
-      DIVIDE: divide_step();
-      CHECK_RANGE: begin
-        if (!on_ladder) begin
-          report(PRICE_OUT_OF_RANGE, added_reference);
-        end else begin
-          base_valid <= 1'b1;
-          base       <= base_now;
-          if (amount == 32'd0) begin
-            state <= FINISH;
-          end else begin
-            key         <= added_reference;
-            table_index <= offset[LADDER_BITS-1:0];
-            table_shares <= amount;
-            start_table(INSERT, AFTER_INSERT);
-          end
+      PROBING: begin
+        if (command_valid) begin
+          take_command();
+        end else if (table_done) begin
+          probed <= 1'b1;
+          state  <= IDLE;
         end
       end
-      AFTER_INSERT: begin
-        count <= count + 32'd1;
-        start_ladder(1'b0, added_sell, table_index, amount);
-      end
-      AFTER_REMOVE: begin
-        count <= count - 32'd1;
-        start_ladder(1'b1, found_sell, found_index, found_shares);
-      end
-      AFTER_UPDATE: start_ladder(1'b1, found_sell, found_index, amount);
-      LADDER_WAIT: begin
-        if (ladder_done) begin
-          if (operation == REPLACE && !adding) begin
-            // The original order left; now the new order comes.
-            adding      <= 1'b1;
-            added_sell  <= found_sell;
-            key         <= added_reference;
-            start_table(FIND, AFTER_FIND);
-          end else begin
-            state <= FINISH;
-          end
+      FIND_WAIT: if (table_done) after_find();
+      RESULT: after_find();
+      DRAIN: begin
+        if (table_done) begin
+          if (drain_reset) start_clear();
+          else start_find();
         end
+      end
+      DIVIDE: if (range_ready) check_add();
+      WORK_WAIT: begin
+        if (table_done) table_busy <= 1'b0;
+        if (ladder_done) ladder_busy <= 1'b0;
+        if ((!table_busy || table_done) && (!ladder_busy || ladder_done))
+          after_work();
       end
       ERROR: if (!event_valid) state <= FINISH;
       FINISH: begin
@@ -285,7 +305,6 @@ module book_engine #(
       added_reference  <= command_op == REPLACE ? new_reference : order_reference;
       added_sell       <= sell;
       amount           <= shares;
-      added_price      <= price;
       key              <= order_reference;
       before_bid_valid <= bid_valid;
       before_bid_index <= bid_index;
@@ -293,8 +312,32 @@ module book_engine #(
       before_ask_valid <= ask_valid;
       before_ask_index <= ask_index;
       before_ask_size  <= ask_level;
-      if (command_op == RESET) start_clear();
-      else start_table(FIND, AFTER_FIND);
+      probed           <= 1'b0;
+      if (probe_running) begin
+        if (command_op != RESET && order_reference == probe_key) begin
+          state <= FIND_WAIT;
+        end else begin
+          drain_reset <= command_op == RESET;
+          state       <= DRAIN;
+        end
+      end else if (command_op == RESET) begin
+        start_clear();
+      end else if (probe_ready && order_reference == probe_key) begin
+        state <= RESULT;  // after_find needs the registers of the command
+      end else begin
+        start_find();
+      end
+    end
+  endtask
+
+  task start_probe;
+    begin
+      key         <= order_reference;
+      probe_key   <= order_reference;
+      probed      <= 1'b0;
+      table_op    <= FIND;
+      table_start <= 1'b1;
+      state       <= PROBING;
     end
   endtask
 
@@ -315,36 +358,84 @@ module book_engine #(
     begin
       if (adding) begin
         if (found) report(DUPLICATE_ORDER, key);
-        else state <= CHECK_FULL;
+        else check_add();
       end else if (!found) begin
         report(UNKNOWN_ORDER, key);
       end else if (operation == REDUCE && amount < found_shares) begin
         table_shares <= found_shares - amount;
-        start_table(UPDATE, AFTER_UPDATE);
+        start_work(UPDATE, 1'b1, found_sell, found_index, amount);
       end else begin
-        start_table(REMOVE, AFTER_REMOVE);
+        count <= count - 32'd1;
+        start_work(REMOVE, 1'b1, found_sell, found_index, found_shares);
       end
     end
   endtask
 
-  task start_table(input [1:0] op, input [3:0] next);
+  // The add of a new order: the capacity, then the price (when the divider
+  // is ready), then the insert.
+  task check_add;
     begin
-      table_op    <= op;
-      table_start <= 1'b1;
-      after_table <= next;
-      state       <= TABLE_WAIT;
+      if (count >= CAPACITY_VALUE) begin
+        report(BOOK_FULL, added_reference);
+      end else if (!range_ready) begin
+        state <= DIVIDE;
+      end else if (!on_ladder_held) begin
+        report(PRICE_OUT_OF_RANGE, added_reference);
+      end else begin
+        base_valid <= 1'b1;
+        base       <= base_now_held;
+        if (amount == 32'd0) begin
+          state <= FINISH;
+        end else begin
+          count        <= count + 32'd1;
+          key          <= added_reference;
+          table_index  <= offset_held[LADDER_BITS-1:0];
+          table_shares <= amount;
+          start_work(INSERT, 1'b0, added_sell, offset_held[LADDER_BITS-1:0], amount);
+        end
+      end
     end
   endtask
 
-  task start_ladder(input subtract, input side, input [LADDER_BITS-1:0] at,
-                    input [31:0] size);
+  // After the table operation and the ladder update: the new order of a
+  // replace, or the end.
+  task after_work;
     begin
+      if (operation == REPLACE && !adding) begin
+        // The original order left; now the new order comes.
+        adding     <= 1'b1;
+        added_sell <= found_sell;
+        key        <= added_reference;
+        start_find();
+      end else begin
+        state <= FINISH;
+      end
+    end
+  endtask
+
+  task start_find;
+    begin
+      table_op    <= FIND;
+      table_start <= 1'b1;
+      state       <= FIND_WAIT;
+    end
+  endtask
+
+  // The table operation <op> and the change of a ladder level run at the
+  // same time: they use different memories.
+  task start_work(input [1:0] op, input subtract, input side,
+                  input [LADDER_BITS-1:0] at, input [31:0] size);
+    begin
+      table_op        <= op;
+      table_start     <= 1'b1;
+      table_busy      <= 1'b1;
       ladder_subtract <= subtract;
       ladder_sell     <= side;
       ladder_index    <= at;
       ladder_shares   <= size;
       ladder_start    <= 1'b1;
-      state           <= LADDER_WAIT;
+      ladder_busy     <= 1'b1;
+      state           <= WORK_WAIT;
     end
   endtask
 
@@ -355,36 +446,6 @@ module book_engine #(
       error_code      <= code;
       error_reference <= reference_of_error;
       state           <= ERROR;
-    end
-  endtask
-
-  task start_divide;
-    begin
-      quotient  <= added_price;
-      remainder <= 8'd0;
-      bit_count <= 6'd0;
-      state     <= DIVIDE;
-    end
-  endtask
-
-  // One step of the restoring division of <quotient> by TICK: the bits of
-  // the dividend leave <quotient> at the top, and the bits of the quotient
-  // come in at the bottom.
-  task divide_step;
-    reg [8:0] trial;
-    reg [8:0] difference;
-    begin
-      trial      = {remainder, quotient[31]};
-      difference = trial - TICK_VALUE[8:0];
-      if (trial >= TICK_VALUE[8:0]) begin
-        remainder <= difference[7:0];
-        quotient  <= {quotient[30:0], 1'b1};
-      end else begin
-        remainder <= trial[7:0];
-        quotient  <= {quotient[30:0], 1'b0};
-      end
-      bit_count <= bit_count + 6'd1;
-      if (bit_count == 6'd31) state <= CHECK_RANGE;
     end
   endtask
 

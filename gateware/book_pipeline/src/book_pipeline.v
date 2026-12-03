@@ -43,6 +43,7 @@ module book_pipeline #(
   wire [7:0]  framed_byte;
   wire        framed_first;
   wire        framed_last;
+  wire        probe_valid;
   wire        command_valid;
   wire [2:0]  command_op;
   wire [63:0] order_reference;
@@ -90,6 +91,7 @@ module book_pipeline #(
       .in_byte        (framed_byte),
       .in_first       (framed_first),
       .in_last        (framed_last),
+      .probe_valid    (probe_valid),
       .command_valid  (command_valid),
       .command_op     (command_op),
       .order_reference(order_reference),
@@ -105,6 +107,7 @@ module book_pipeline #(
       .CAPACITY   (CAPACITY)
   ) engine (
       .clk            (clk),
+      .probe_valid    (probe_valid),
       .command_valid  (command_valid),
       .command_op     (command_op),
       .order_reference(order_reference),

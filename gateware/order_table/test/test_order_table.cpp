@@ -112,6 +112,14 @@ TEST_CASE("the table finds what a map finds, after each operation") {
         case op_insert:
           // The engine inserts only a new key, and keeps a slot empty.
           if (!present && model.size() + 1 < slots) {
+            // The engine finds a key before it inserts it; sometimes a
+            // find of another key comes between.
+            if (s.entry.index % 3 != 0) {
+              RC_ASSERT(!table.run(op_find, s.key).has_value());
+            }
+            if (s.entry.index % 3 == 2) {
+              table.run(op_find, s.key + 1);
+            }
             table.run(op_insert, s.key, s.entry);
             model[s.key] = s.entry;
           }

@@ -8,6 +8,6 @@ verilated_model(NAME book_pipeline_model
 
 if(TARGET book_pipeline_model)
   add_host_test(NAME book_pipeline_tests
-    SOURCES test/test_book_pipeline.cpp
+    SOURCES test/test_book_pipeline.cpp test/test_latency.cpp
     LIBS book_pipeline_model book_test_support)
 endif()
