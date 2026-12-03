@@ -47,7 +47,7 @@ same stream, and `book::encode` gives their bytes.
   fit on the serial port back. A 512-byte FIFO takes short bursts; the red
   LED shows an overflow of this FIFO.
 - The start of messages (System Event, code O) clears both memories in
-  about 1.4 ms (16 384 clock cycles at 12 MHz, a calculation). S2 or a new
+  about 0.78 ms (16 384 clock cycles at 21 MHz, a calculation). S2 or a new
   copy of the bitstream also starts a new, empty book.
 
 ## Build, flash and test
@@ -72,16 +72,36 @@ random stream, one message at a time, and checks each answer with
 - `libs/itch`: the messages, the parser, the serializer and the frames.
 - `libs/book`: the reference book, and the bytes of the outputs.
 - `gateware/byte_fifo`, `gateware/message_framer`, `gateware/itch_parser`:
-  the bytes, the messages, and one command for each message.
+  the bytes, the messages, and one command for each message. The parser
+  also gives the reference of an order message at its byte 18, so that the
+  engine can probe the table before the message ends.
 - `gateware/order_table`: the hash table of the live orders (linear
-  probing, backward-shift deletion).
-- `gateware/price_ladder`: the ladders and the best levels; it searches
-  the ladder when a best level becomes empty.
+  probing, backward-shift deletion). An insert right after the find of
+  its key writes to the empty slot of that find.
+- `gateware/price_ladder` and `gateware/level_bitmap`: the ladders and the
+  best levels; a bitmap of the levels with shares gives the next best
+  level in a few clock cycles.
+- `gateware/tick_divider`: price / tick, 4 quotient bits in each clock
+  cycle.
 - `gateware/book_engine`: the commands on the table and the ladders, in
-  the order of `book::Book`; it clears both memories after power-on.
+  the order of `book::Book`; the table work and the ladder work run at the
+  same time. It clears both memories after power-on.
 - `gateware/output_encoder`: the bytes of the outputs.
 - `gateware/book_pipeline`: all of the above between `uart_rx` and
   `uart_tx`.
 
-The design uses 3475 of the 5280 logic cells, 1 of the 30 EBR blocks and
-all 4 SPRAM blocks.
+The PLL of the iCE40 makes the clock of the design, 21 MHz, from the
+12 MHz clock of the board. The design uses 5182 of the 5280 logic cells, 6
+of the 30 EBR blocks, all 4 SPRAM blocks and the PLL. nextpnr gives it a
+maximum clock frequency of 22.31 MHz.
+
+## Latency
+
+`gateware/book_pipeline/test/test_latency.cpp` measures the clock cycles
+from the last byte of a message to the first byte of its answer, and fails
+when a step needs more cycles than its budget. Run
+`build/gateware/book_pipeline/book_pipeline_tests '[latency]' -s` to see
+the cycles. Examples: an Add Order that changes the top takes
+25 cycles (1.19 µs at 21 MHz, a calculation), an Order Executed 17
+cycles, and an Order Delete that empties the best level 28 to 32 cycles,
+whatever the distance to the next level.
