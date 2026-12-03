@@ -10,17 +10,20 @@ the best bid or above the best ask gives no output.
 
 The computer sends the messages over the serial port of the iCELink
 (`/dev/ttyACM0`, 115200 baud, 8N1), each with a 2-byte big-endian length in
-front of it. The book takes the messages of the stock locate 1:
+front of it. The book takes the System Events, and the order messages of
+the stock locate 1:
 
 | Message                   | Type | Effect on the book                          |
 |---------------------------|------|---------------------------------------------|
+| System Event, code O      | S    | makes a new, empty book (any stock locate)  |
 | Add Order                 | A, F | adds an order                               |
 | Order Executed            | E, C | takes shares from an order                  |
 | Order Cancel              | X    | takes shares from an order                  |
 | Order Delete              | D    | removes an order                            |
 | Order Replace             | U    | replaces an order with a new one, same side |
 
-Other types, other lengths and other stock locates have no effect.
+Other types, other lengths, other event codes and other stock locates
+have no effect.
 
 ## The outputs
 
@@ -43,7 +46,9 @@ same stream, and `book::encode` gives their bytes.
   calculation). The FPGA keeps up with the stream as long as its outputs
   fit on the serial port back. A 512-byte FIFO takes short bursts; the red
   LED shows an overflow of this FIFO.
-- Push S2 (or copy the bitstream again) to start a new, empty book.
+- The start of messages (System Event, code O) clears both memories in
+  about 1.4 ms (16 384 clock cycles at 12 MHz, a calculation). S2 or a new
+  copy of the bitstream also starts a new, empty book.
 
 ## Build, flash and test
 
@@ -57,8 +62,9 @@ cp build/projects/icesugar-book/icesugar-book/icesugar-book.bin /media/$USER/iCE
 build/projects/icesugar-book/client/book-run /dev/ttyACM0 2000 1
 ```
 
-`book-run [port] [messages] [seed]` sends a random stream, one message at
-a time, and checks each answer with `libs/book`. A run of 20 000 messages
+`book-run [port] [messages] [seed]` sends the start of messages, then a
+random stream, one message at a time, and checks each answer with
+`libs/book`. Thus each run starts with an empty book. A run of 20 000 messages
 (seed 3) gave 6861 outputs, all as `libs/book`, in 68 s.
 
 ## The parts
@@ -77,5 +83,5 @@ a time, and checks each answer with `libs/book`. A run of 20 000 messages
 - `gateware/book_pipeline`: all of the above between `uart_rx` and
   `uart_tx`.
 
-The design uses 3442 of the 5280 logic cells, 1 of the 30 EBR blocks and
+The design uses 3475 of the 5280 logic cells, 1 of the 30 EBR blocks and
 all 4 SPRAM blocks.

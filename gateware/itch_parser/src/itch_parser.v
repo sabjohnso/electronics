@@ -11,10 +11,13 @@
 //   3   Replace (U)           order_reference (the original),
 //                             new_reference,
 //                             shares, price
+//   4   System Event (S),     none
+//       start of messages
 //
-// The other fields hold old values.  A message of another type, another
-// length or another stock locate, and an Add Order with a side that is not
-// 'B' or 'S', give no command.
+// The other fields hold old values.  A System Event is for all the stock
+// locates; its other codes give no command.  A message of another type,
+// another length or another stock locate, and an Add Order with a side that
+// is not 'B' or 'S', give no command.
 module itch_parser #(
     parameter [15:0] LOCATE = 16'd1
 ) (
@@ -24,19 +27,21 @@ module itch_parser #(
     input  wire        in_first,
     input  wire        in_last,
     output reg         command_valid = 1'b0,
-    output reg  [1:0]  command_op = 2'd0,
+    output reg  [2:0]  command_op = 3'd0,
     output reg  [63:0] order_reference = 64'd0,
     output reg  [63:0] new_reference = 64'd0,
     output reg         sell = 1'b0,
     output reg  [31:0] shares = 32'd0,
     output reg  [31:0] price = 32'd0
 );
-  localparam [1:0] ADD = 2'd0, REDUCE = 2'd1, DELETE = 2'd2, REPLACE = 2'd3;
+  localparam [2:0] ADD = 3'd0, REDUCE = 3'd1, DELETE = 3'd2, REPLACE = 3'd3,
+                   RESET = 3'd4;
 
   reg [7:0]  kind = 8'd0;      // the type byte
   reg [5:0]  count = 6'd0;     // the bytes of the message so far, up to 63
   reg [15:0] locate = 16'd0;
   reg [7:0]  side = 8'd0;
+  reg [7:0]  code = 8'd0;      // the event code of a System Event
   reg        complete = 1'b0;  // the last byte came in the cycle before
 
   // The offset of this byte in its message.
@@ -56,8 +61,8 @@ module itch_parser #(
     end
     if (complete && accepted()) begin
       command_valid <= 1'b1;
-      command_op    <= is_add ? ADD : is_reduce ? REDUCE
-                     : kind == "D" ? DELETE : REPLACE;
+      command_op    <= kind == "S" ? RESET : is_add ? ADD
+                     : is_reduce ? REDUCE : kind == "D" ? DELETE : REPLACE;
       sell          <= side == "S";
     end
   end
@@ -71,6 +76,7 @@ module itch_parser #(
       if (t == "U" && offset >= 6'd19 && offset <= 6'd26)
         new_reference <= {new_reference[55:0], in_byte};
       if ((t == "A" || t == "F") && offset == 6'd19) side <= in_byte;
+      if (t == "S" && offset == 6'd11) code <= in_byte;
       if (is_shares(offset, t)) shares <= {shares[23:0], in_byte};
       if (is_price(offset, t)) price <= {price[23:0], in_byte};
     end
@@ -94,11 +100,12 @@ module itch_parser #(
   endfunction
 
   // The message has the length of its type, the stock locate and, for an
-  // Add Order, a side.
+  // Add Order, a side.  A System Event is the start of messages.
   function automatic accepted;
     reg right_length;
     begin
       case (kind)
+        "S":     right_length = count == 6'd12;
         "A":     right_length = count == 6'd36;
         "F":     right_length = count == 6'd40;
         "E":     right_length = count == 6'd31;
@@ -108,8 +115,9 @@ module itch_parser #(
         "U":     right_length = count == 6'd35;
         default: right_length = 1'b0;
       endcase
-      accepted = right_length && locate == LOCATE &&
-                 (!is_add || side == "B" || side == "S");
+      if (kind == "S") accepted = right_length && code == "O";
+      else accepted = right_length && locate == LOCATE &&
+                      (!is_add || side == "B" || side == "S");
     end
   endfunction
 endmodule

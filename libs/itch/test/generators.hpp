@@ -89,8 +89,16 @@ inline rc::Gen<OrderReplace> order_replace() {
       rc::gen::set(&OrderReplace::price));
 }
 
+inline rc::Gen<SystemEvent> system_event() {
+  return rc::gen::build<SystemEvent>(
+      rc::gen::set(&SystemEvent::header, header()),
+      rc::gen::set(&SystemEvent::code,
+                   rc::gen::element('O', 'S', 'Q', 'M', 'E', 'C')));
+}
+
 inline rc::Gen<Message> message() {
-  return rc::gen::oneOf(rc::gen::cast<Message>(add_order()),
+  return rc::gen::oneOf(rc::gen::cast<Message>(system_event()),
+                        rc::gen::cast<Message>(add_order()),
                         rc::gen::cast<Message>(order_executed()),
                         rc::gen::cast<Message>(order_cancel()),
                         rc::gen::cast<Message>(order_delete()),

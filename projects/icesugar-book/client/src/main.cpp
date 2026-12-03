@@ -2,6 +2,9 @@
 // icesugar-book, one message at a time, and checks the bytes of each answer
 // with libs/book.  The defaults are /dev/ttyACM0, 2000 messages and the
 // seed 1.  The exit status is 0 when each answer is the expected one.
+//
+// The stream starts with a System Event "start of messages", which makes
+// the book of the board a new, empty book.
 
 #include <book/book.hpp>
 #include <book/output.hpp>
@@ -25,6 +28,7 @@
 namespace {
 
 constexpr int answer_timeout_ms = 2000;
+constexpr int reset_timeout_ms = 300;
 constexpr std::uint32_t middle_price = 1'000'000;  // $100.00
 constexpr std::uint32_t cent = 100;
 constexpr std::size_t most_live_orders = 2000;
@@ -125,6 +129,17 @@ std::vector<std::uint8_t> receive(int fd, std::size_t count, int timeout_ms) {
   return bytes;
 }
 
+// Sends the start of messages.  The answer is nothing for an empty book,
+// or the empty top: 17 bytes.
+bool reset_book(int fd) {
+  const itch::SystemEvent start{{0, 0, 0}, 'O'};
+  if (!send(fd, itch::frame(start))) {
+    return false;
+  }
+  receive(fd, 17, reset_timeout_ms);
+  return true;
+}
+
 void print_outputs(const char* label, const std::vector<std::uint8_t>& bytes) {
   book::OutputDecoder decoder;
   std::cerr << label << ":";
@@ -150,6 +165,10 @@ int main(int argc, char** argv) {
   const int fd = open_serial(port);
   if (fd < 0) {
     std::cerr << "book-run: cannot open " << port << "\n";
+    return 2;
+  }
+  if (!reset_book(fd)) {
+    std::cerr << "book-run: cannot write to " << port << "\n";
     return 2;
   }
   Stream stream{seed};

@@ -8,8 +8,9 @@
 // ready for a command.  Thus the bytes wait in the FIFO while the engine
 // searches a ladder or waits for the encoder.  The parser gives the command
 // of a message 4 clock cycles after its last byte, and the engine takes it
-// at once, so the next message (at least 21 bytes) cannot complete before.  If the FIFO is full,
-// <overflow> goes high and stays high, and the stream is broken.
+// at once, so the next message (at least 14 bytes with its length) cannot
+// complete before.  If the FIFO is full, <overflow> goes high and stays
+// high, and the stream is broken.
 //
 // <out_valid>, <out_byte> and <out_ready> connect to uart_tx.
 module book_pipeline #(
@@ -43,7 +44,7 @@ module book_pipeline #(
   wire        framed_first;
   wire        framed_last;
   wire        command_valid;
-  wire [1:0]  command_op;
+  wire [2:0]  command_op;
   wire [63:0] order_reference;
   wire [63:0] new_reference;
   wire        sell;

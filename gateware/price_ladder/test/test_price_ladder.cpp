@@ -36,7 +36,16 @@ class Ladder {
   Ladder() {
     bench_.clk = 0;
     bench_.start = 0;
+    bench_.clear = 0;
     bench_.eval();
+  }
+
+  // A clear pulse; the memory stays as it is.
+  void clear() {
+    bench_.clear = 1;
+    tick();
+    bench_.clear = 0;
+    tick();
   }
 
   void run(bool subtract, bool sell, std::size_t index, std::uint32_t shares) {
@@ -157,4 +166,12 @@ TEST_CASE("an empty best bid moves the best bid down to index 0") {
   REQUIRE(ladder.top().bid == std::optional{Best{0, 5}});
   ladder.run(true, false, 0, 5);
   REQUIRE_FALSE(ladder.top().bid.has_value());
+}
+
+TEST_CASE("a clear pulse leaves no best levels") {
+  Ladder ladder;
+  ladder.run(false, false, 3, 5);
+  ladder.run(false, true, 9, 7);
+  ladder.clear();
+  REQUIRE(ladder.top() == Top{});
 }

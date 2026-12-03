@@ -19,7 +19,8 @@ class Model {
 
   std::vector<Output> apply(const itch::Message& message) {
     std::vector<Output> outputs;
-    if (header_of(message).locate != config_.locate) {
+    const bool for_all = std::holds_alternative<itch::SystemEvent>(message);
+    if (!for_all && header_of(message).locate != config_.locate) {
       return outputs;
     }
     const TopOfBook before = top();
@@ -114,6 +115,13 @@ class Model {
       orders_.erase(found);
     } else {
       found->second.shares -= shares;
+    }
+  }
+
+  void on(const itch::SystemEvent& event, std::vector<Output>&) {
+    if (event.code == 'O') {
+      orders_.clear();
+      base_ticks_.reset();
     }
   }
 

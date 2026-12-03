@@ -14,7 +14,7 @@
 namespace {
 
 // The command codes of itch_parser.v.
-enum Op : std::uint8_t { add = 0, reduce = 1, erase = 2, replace = 3 };
+enum Op : std::uint8_t { add = 0, reduce = 1, erase = 2, replace = 3, reset = 4 };
 
 // A command, with only the fields of its operation; the others are 0.
 struct Command {
@@ -34,6 +34,8 @@ Command normalized(Command command) {
       return {reduce, command.reference, 0, false, command.shares, 0};
     case erase:
       return {erase, command.reference, 0, false, 0, 0};
+    case reset:
+      return {reset, 0, 0, false, 0, 0};
     case replace:
       command.sell = false;
       return command;
@@ -43,7 +45,8 @@ Command normalized(Command command) {
   }
 }
 
-// The command of <bytes> for the stock locate 1, from libs/itch.
+// The command of <bytes> for the stock locate 1, from libs/itch.  A start
+// of messages is for all the stock locates.
 std::optional<Command> expected(const std::vector<std::uint8_t>& bytes) {
   const std::optional<itch::Message> message = itch::parse(bytes);
   if (!message) {
@@ -51,11 +54,13 @@ std::optional<Command> expected(const std::vector<std::uint8_t>& bytes) {
   }
   return std::visit(
       [](const auto& m) -> std::optional<Command> {
-        if (m.header.locate != 1) {
-          return std::nullopt;
-        }
         using T = std::decay_t<decltype(m)>;
-        if constexpr (std::is_same_v<T, itch::AddOrder>) {
+        if constexpr (std::is_same_v<T, itch::SystemEvent>) {
+          return m.code == 'O' ? std::optional{Command{reset, 0, 0, false, 0, 0}}
+                               : std::nullopt;
+        } else if (m.header.locate != 1) {
+          return std::nullopt;
+        } else if constexpr (std::is_same_v<T, itch::AddOrder>) {
           return Command{add, m.reference, 0, m.side == itch::Side::sell,
                          m.shares, m.price};
         } else if constexpr (std::is_same_v<T, itch::OrderExecuted> ||

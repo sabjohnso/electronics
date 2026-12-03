@@ -75,6 +75,13 @@ class Reader {
 
 char side_char(Side side) { return side == Side::buy ? 'B' : 'S'; }
 
+std::vector<std::uint8_t> serialize_one(const SystemEvent& event) {
+  return Writer{'S'}
+      .header(event.header)
+      .number(static_cast<std::uint8_t>(event.code), 1)
+      .bytes();
+}
+
 std::vector<std::uint8_t> serialize_one(const AddOrder& add) {
   Writer writer{add.attribution ? 'F' : 'A'};
   writer.header(add.header)
@@ -122,6 +129,13 @@ std::vector<std::uint8_t> serialize_one(const OrderReplace& replace) {
       .number(replace.shares, 4)
       .number(replace.price, 4)
       .bytes();
+}
+
+Message parse_system_event(Reader reader) {
+  SystemEvent event{};
+  event.header = reader.header();
+  event.code = static_cast<char>(reader.number(1));
+  return event;
 }
 
 std::optional<Message> parse_add(Reader reader, bool with_attribution) {
@@ -185,6 +199,8 @@ Message parse_replace(Reader reader) {
 // The length of each type of the subset, or 0 for another type.
 std::size_t length_of(char type) {
   switch (type) {
+    case 'S':
+      return 12;
     case 'A':
       return 36;
     case 'F':
@@ -221,6 +237,8 @@ std::optional<Message> parse(std::span<const std::uint8_t> bytes) {
   }
   const Reader reader{bytes};
   switch (type) {
+    case 'S':
+      return parse_system_event(reader);
     case 'A':
     case 'F':
       return parse_add(reader, type == 'F');

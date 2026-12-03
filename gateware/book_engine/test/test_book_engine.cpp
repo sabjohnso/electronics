@@ -18,7 +18,7 @@ const book::Config config{1, 100, 64, 12};
 
 // A command of itch_parser.v.
 struct Command {
-  std::uint8_t op;  // 0 add, 1 reduce, 2 delete, 3 replace
+  std::uint8_t op;  // 0 add, 1 reduce, 2 delete, 3 replace, 4 reset
   std::uint64_t reference;
   std::uint64_t new_reference;
   bool sell;
@@ -30,11 +30,13 @@ struct Command {
 std::optional<Command> command_of(const itch::Message& message) {
   return std::visit(
       [](const auto& m) -> std::optional<Command> {
-        if (m.header.locate != config.locate) {
-          return std::nullopt;
-        }
         using T = std::decay_t<decltype(m)>;
-        if constexpr (std::is_same_v<T, itch::AddOrder>) {
+        if constexpr (std::is_same_v<T, itch::SystemEvent>) {
+          return m.code == 'O' ? std::optional{Command{4, 0, 0, false, 0, 0}}
+                               : std::nullopt;
+        } else if (m.header.locate != config.locate) {
+          return std::nullopt;
+        } else if constexpr (std::is_same_v<T, itch::AddOrder>) {
           return Command{0, m.reference, 0, m.side == itch::Side::sell,
                          m.shares, m.price};
         } else if constexpr (std::is_same_v<T, itch::OrderExecuted> ||

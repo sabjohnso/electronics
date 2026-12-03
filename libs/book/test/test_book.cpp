@@ -73,6 +73,34 @@ TEST_CASE("the size of each level is the sum of its live orders") {
   });
 }
 
+TEST_CASE("after the start of messages, the book is a new book") {
+  rc::prop("apply(start; ms) == apply(new book; ms)", [] {
+    const book::Config config = *rc::gen::elementOf(configs);
+    const auto before = book::test::stream(*book::test::steps());
+    const auto after = book::test::stream(*book::test::steps());
+    book::Book book{config};
+    for (const itch::Message& message : before) {
+      book.apply(message);
+    }
+    book.apply(itch::SystemEvent{{0, 0, 0}, 'O'});
+    RC_ASSERT(book.top() == book::TopOfBook{});
+    book::Book fresh{config};
+    for (const itch::Message& message : after) {
+      RC_ASSERT(book.apply(message) == fresh.apply(message));
+    }
+  });
+}
+
+TEST_CASE("the start of messages gives an empty top, once") {
+  book::Book book{book::Config{}};
+  book.apply(add(1, itch::Side::buy, 10, 1'000'000));
+  const itch::SystemEvent start{{0, 0, 0}, 'O'};
+  REQUIRE(book.apply(start) ==
+          std::vector<book::Output>{book::TopOfBook{}});
+  REQUIRE(book.apply(start).empty());
+  REQUIRE(book.apply(itch::SystemEvent{{0, 0, 0}, 'Q'}).empty());
+}
+
 TEST_CASE("an order below the best bid changes no top") {
   book::Book book{book::Config{}};
   const book::TopOfBook first{1'000'000, 100, 0, 0};

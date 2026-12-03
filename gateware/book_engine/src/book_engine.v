@@ -14,7 +14,9 @@
 //
 // An SPRAM block does not start with zeros, so after power-on the engine
 // first writes zeros to all the words of both memories, one word of each in
-// each clock cycle.  <command_ready> stays low until then.
+// each clock cycle.  <command_ready> stays low until then.  The command
+// RESET (the start of messages) makes the engine a new, empty book in the
+// same way, and gives the empty top if the book was not empty.
 //
 // The ladder index of a price is (price / TICK) - base.  The first price
 // that the engine accepts sets the base: 2^(LADDER_BITS - 1) ticks below
@@ -28,7 +30,7 @@ module book_engine #(
 ) (
     input  wire                   clk,
     input  wire                   command_valid,
-    input  wire [1:0]             command_op,
+    input  wire [2:0]             command_op,
     input  wire [63:0]            order_reference,
     input  wire [63:0]            new_reference,
     input  wire                   sell,
@@ -53,7 +55,8 @@ module book_engine #(
     output wire [31:0]            ladder_data,
     input  wire [31:0]            ladder_read
 );
-  localparam [1:0] ADD = 2'd0, REDUCE = 2'd1, DELETE = 2'd2, REPLACE = 2'd3;
+  localparam [2:0] ADD = 3'd0, REDUCE = 3'd1, DELETE = 3'd2, REPLACE = 3'd3,
+                   RESET = 3'd4;
   localparam [1:0] FIND = 2'd0, INSERT = 2'd1, UPDATE = 2'd2, REMOVE = 2'd3;
   localparam [2:0] PRICE_OUT_OF_RANGE = 3'd1, BOOK_FULL = 3'd2,
                    UNKNOWN_ORDER = 3'd3, DUPLICATE_ORDER = 3'd4;
@@ -95,7 +98,7 @@ module book_engine #(
   assign ladder_write   = clearing || levels_write;
   assign ladder_data    = clearing ? 32'd0 : levels_data;
   reg [3:0]  after_table = IDLE;   // the state after the table operation
-  reg [1:0]  operation = ADD;      // the command
+  reg [2:0]  operation = ADD;      // the command
   reg        adding = 1'b0;        // the add of ADD, or of REPLACE
   reg [63:0] key = 64'd0;          // the order of the current step
   reg [63:0] added_reference = 64'd0;
@@ -134,6 +137,7 @@ module book_engine #(
 
   // price_ladder
   reg                   ladder_start = 1'b0;
+  reg                   ladder_clear = 1'b0;
   reg                   ladder_subtract = 1'b0;
   reg                   ladder_sell = 1'b0;
   reg [LADDER_BITS-1:0] ladder_index = 0;
@@ -182,6 +186,7 @@ module book_engine #(
   price_ladder #(.LADDER_BITS(LADDER_BITS)) levels (
       .clk         (clk),
       .start       (ladder_start),
+      .clear       (ladder_clear),
       .subtract    (ladder_subtract),
       .sell        (ladder_sell),
       .level_index (ladder_index),
@@ -202,11 +207,12 @@ module book_engine #(
   always @(posedge clk) begin
     table_start  <= 1'b0;
     ladder_start <= 1'b0;
+    ladder_clear <= 1'b0;
     if (event_valid && event_ready) event_valid <= 1'b0;
     case (state)
       CLEAR: begin
         clear_address <= clear_address + 1'b1;
-        if (clear_address == LAST_WORD) state <= IDLE;
+        if (clear_address == LAST_WORD) state <= FINISH;
       end
       IDLE: if (command_valid) take_command();
       TABLE_WAIT: if (table_done) state <= after_table;
@@ -287,7 +293,20 @@ module book_engine #(
       before_ask_valid <= ask_valid;
       before_ask_index <= ask_index;
       before_ask_size  <= ask_level;
-      start_table(FIND, AFTER_FIND);
+      if (command_op == RESET) start_clear();
+      else start_table(FIND, AFTER_FIND);
+    end
+  endtask
+
+  // A new, empty book: no orders, no base, no best levels, and zeros in
+  // both memories.
+  task start_clear;
+    begin
+      count         <= 32'd0;
+      base_valid    <= 1'b0;
+      ladder_clear  <= 1'b1;
+      clear_address <= 0;
+      state         <= CLEAR;
     end
   endtask
 

@@ -5,6 +5,7 @@
 module price_ladder_tb (
     input  wire        clk,
     input  wire        start,
+    input  wire        clear,
     input  wire        subtract,
     input  wire        sell,
     input  wire [3:0]  level_index,
@@ -39,6 +40,7 @@ module price_ladder_tb (
   price_ladder #(.LADDER_BITS(4)) dut (
       .clk         (clk),
       .start       (start),
+      .clear       (clear),
       .subtract    (subtract),
       .sell        (sell),
       .level_index (level_index),

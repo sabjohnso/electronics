@@ -26,6 +26,9 @@ std::size_t expected_length(const itch::Message& message) {
   if (std::holds_alternative<itch::OrderDelete>(message)) {
     return 19;
   }
+  if (std::holds_alternative<itch::SystemEvent>(message)) {
+    return 12;
+  }
   return 35;  // OrderReplace
 }
 
@@ -59,11 +62,18 @@ TEST_CASE("a message with a byte more or less does not parse") {
 }
 
 TEST_CASE("another type does not parse") {
-  // A System Event message: type S, 12 bytes.
-  const std::vector<std::uint8_t> system_event{'S', 0, 0, 0, 0, 0, 0,
-                                               0,   0, 0, 0, 'O'};
-  REQUIRE_FALSE(itch::parse(system_event).has_value());
+  // A Stock Directory message: type R, 39 bytes.
+  std::vector<std::uint8_t> stock_directory(39, 0);
+  stock_directory[0] = 'R';
+  REQUIRE_FALSE(itch::parse(stock_directory).has_value());
   REQUIRE_FALSE(itch::parse({}).has_value());
+}
+
+TEST_CASE("a System Event is S, the header and the event code") {
+  const std::vector<std::uint8_t> bytes =
+      itch::serialize(itch::SystemEvent{{0, 0, 7}, 'O'});
+  REQUIRE(bytes == std::vector<std::uint8_t>{'S', 0, 0, 0, 0, 0, 0, 0, 0,
+                                             0, 7, 'O'});
 }
 
 TEST_CASE("an Add Order has the fields of the specification, big-endian") {

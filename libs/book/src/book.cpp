@@ -1,5 +1,7 @@
 #include <book/book.hpp>
 
+#include <algorithm>
+
 namespace book {
 
 Book::Book(Config config)
@@ -9,9 +11,7 @@ Book::Book(Config config)
 
 std::vector<Output> Book::apply(const itch::Message& message) {
   std::vector<Output> outputs;
-  const itch::Header& header = std::visit(
-      [](const auto& m) -> const itch::Header& { return m.header; }, message);
-  if (header.locate != config_.locate) {
+  if (!concerns(message)) {
     return outputs;
   }
   const TopOfBook before = top();
@@ -45,6 +45,12 @@ std::uint32_t Book::level(itch::Side side, std::uint32_t price) const {
     return 0;
   }
   return ladder(side).sizes[ticks - *base_ticks_];
+}
+
+void Book::on(const itch::SystemEvent& event, std::vector<Output>&) {
+  if (event.code == 'O') {
+    clear();
+  }
 }
 
 void Book::on(const itch::AddOrder& add, std::vector<Output>& outputs) {
@@ -120,6 +126,26 @@ void Book::reduce(std::uint64_t reference, std::uint32_t shares,
 void Book::remove(std::unordered_map<std::uint64_t, Order>::iterator order) {
   shrink(order->second.side, order->second.index, order->second.shares);
   orders_.erase(order);
+}
+
+// A System Event is for all the stock locates, another message for the
+// stock locate of its header.
+bool Book::concerns(const itch::Message& message) const {
+  if (std::holds_alternative<itch::SystemEvent>(message)) {
+    return true;
+  }
+  const itch::Header& header = std::visit(
+      [](const auto& m) -> const itch::Header& { return m.header; }, message);
+  return header.locate == config_.locate;
+}
+
+void Book::clear() {
+  orders_.clear();
+  for (Ladder* prices : {&bids_, &asks_}) {
+    std::fill(prices->sizes.begin(), prices->sizes.end(), 0);
+    prices->best.reset();
+  }
+  base_ticks_.reset();
 }
 
 std::optional<std::size_t> Book::index_of(std::uint32_t price) {

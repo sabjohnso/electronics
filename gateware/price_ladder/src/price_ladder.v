@@ -6,7 +6,9 @@
 //
 // A <start> pulse adds <shares> to the level <level_index> of the side
 // <sell>, or takes them from it if <subtract> is high (at most the shares
-// of the level).  <done> is high for one clock cycle at the end.
+// of the level).  <done> is high for one clock cycle at the end.  A <clear>
+// pulse, while no operation runs, makes both sides empty; the memory
+// outside must then hold zeros.
 //
 // The best bid is the highest index with shares, the best ask the lowest.
 // <bid_valid> and <ask_valid> are low for an empty side.  When the best
@@ -19,6 +21,7 @@ module price_ladder #(
 ) (
     input  wire                    clk,
     input  wire                    start,
+    input  wire                    clear,
     input  wire                    subtract,
     input  wire                    sell,
     input  wire [LADDER_BITS-1:0]  level_index,
@@ -53,6 +56,10 @@ module price_ladder #(
     write_enable <= 1'b0;
     case (state)
       IDLE: begin
+        if (clear) begin
+          bid_valid <= 1'b0;
+          ask_valid <= 1'b0;
+        end
         if (start) begin
           taking   <= subtract;
           ask_side <= sell;

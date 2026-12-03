@@ -3,7 +3,8 @@
 // A RapidCheck generator for message streams to the book: mostly valid
 // messages about the live orders, and some messages with an unknown
 // reference, a live reference in an Add Order, a price far from the others,
-// a price that is not a whole cent, or another stock locate.
+// a price that is not a whole cent, another stock locate, or a System Event
+// (sometimes the start of messages).
 
 #include <book/book.hpp>
 #include <itch/message.hpp>
@@ -28,7 +29,7 @@ struct Step {
 
 inline rc::Gen<Step> step() {
   return rc::gen::build<Step>(
-      rc::gen::set(&Step::kind, rc::gen::inRange<std::uint8_t>(0, 13)),
+      rc::gen::set(&Step::kind, rc::gen::inRange<std::uint8_t>(0, 14)),
       rc::gen::set(&Step::pick),
       rc::gen::set(&Step::buy),
       rc::gen::set(&Step::offset, rc::gen::inRange<std::int16_t>(-40, 41)),
@@ -90,6 +91,10 @@ inline std::vector<itch::Message> stream(const std::vector<Step>& steps) {
       case 11:  // a reference that can be live
         messages.push_back(
             itch::AddOrder{header, old, side, s.shares, {}, price, {}});
+        break;
+      case 12:  // a System Event, for all the stock locates
+        messages.push_back(
+            itch::SystemEvent{{0, 0, 0}, s.pick % 8 == 0 ? 'O' : 'Q'});
         break;
       default:  // a price that is not a whole cent
         messages.push_back(itch::AddOrder{header, next_reference++, side,

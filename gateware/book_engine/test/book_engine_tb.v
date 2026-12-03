@@ -5,7 +5,7 @@
 module book_engine_tb (
     input  wire        clk,
     input  wire        command_valid,
-    input  wire [1:0]  command_op,
+    input  wire [2:0]  command_op,
     input  wire [63:0] order_reference,
     input  wire [63:0] new_reference,
     input  wire        sell,

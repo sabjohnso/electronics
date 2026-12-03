@@ -4,6 +4,8 @@
 // and the reference for the gateware of icesugar-book.
 //
 // The book takes the messages of one stock locate and ignores the others.
+// A System Event is for all the stock locates: the start of messages ('O')
+// makes the book a new, empty book, and the other codes have no effect.
 // It keeps the live orders and, for each side, a ladder of the total shares
 // at each of <ladder> prices, <tick> price units apart.  The first price
 // that the book accepts sets the base of the ladders: <ladder> / 2 ticks
@@ -91,6 +93,7 @@ class Book {
     std::optional<std::size_t> best;
   };
 
+  void on(const itch::SystemEvent& event, std::vector<Output>& outputs);
   void on(const itch::AddOrder& add, std::vector<Output>& outputs);
   void on(const itch::OrderExecuted& executed, std::vector<Output>& outputs);
   void on(const itch::OrderCancel& cancel, std::vector<Output>& outputs);
@@ -102,6 +105,8 @@ class Book {
   void reduce(std::uint64_t reference, std::uint32_t shares,
               std::vector<Output>& outputs);
   void remove(std::unordered_map<std::uint64_t, Order>::iterator order);
+  bool concerns(const itch::Message& message) const;
+  void clear();
 
   std::optional<std::size_t> index_of(std::uint32_t price);
   std::uint32_t price_of(std::size_t index) const;
