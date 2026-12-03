@@ -81,6 +81,9 @@ add_fixture_test(ice40_place_and_route
   SOURCE ice40
   GENERATED "nextpnr-ice40 [^\n]*--up5k --package sg48 --pcf [^\n]*/blink\\.pcf"
   LABELS firmware)
+add_fixture_test(ice40_frequency
+  GENERATED "nextpnr-ice40 [^\n]*--freq 20"
+  LABELS firmware)
 add_fixture_test(ice40_flash
   SOURCE ice40
   GENERATED "icesprog [^\n]*/blink\\.bin"
